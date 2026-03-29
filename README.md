@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# XKT Viewer avec Next.js et xeokit
 
-## Getting Started
+Projet Next.js prêt à visualiser des fichiers `.xkt` dans le navigateur avec `@xeokit/xeokit-sdk`.
 
-First, run the development server:
+Fonctionnalités incluses :
+
+- chargement local par sélection de fichier ou glisser-déposer
+- assemblage local de plusieurs fichiers `.xkt` lorsqu'ils composent un seul projet
+- chargement distant par URL `.xkt` ou manifest `.json`
+- recentrage caméra et vidage de la scène
+- interface App Router client-only pour éviter les problèmes SSR avec WebGL
+
+## Lancer le projet
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Puis ouvrir `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Vérification
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run lint
+npm run build
+```
 
-## Learn More
+## Notes techniques
 
-To learn more about Next.js, take a look at the following resources:
+- Le viewer xeokit est rendu uniquement côté client à travers un composant `use client` avec un shell statique avant montage pour éviter les erreurs d’hydratation.
+- Les fichiers locaux `.xkt` sont lus en `ArrayBuffer` puis injectés dans `XKTLoaderPlugin` via l’option `xkt`.
+- Quand plusieurs `.xkt` locaux sont sélectionnés en une fois, l'application construit un manifest xeokit en mémoire pour les charger comme un seul projet.
+- Les URLs distantes qui se terminent par `.json` sont traitées comme des manifests XKT.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Attention licence
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Le package `@xeokit/xeokit-sdk` installé dans ce projet est publié sous licence `AGPL-3.0`. Vérifie que cette licence est compatible avec l’usage prévu.
