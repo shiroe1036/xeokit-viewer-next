@@ -1,5 +1,5 @@
-import XKTViewerApp from "@/components/xkt-viewer-app";
+import XKTViewerEntry from "@/components/xkt-viewer-entry";
 
 export default function Home() {
-  return <XKTViewerApp />;
+  return <XKTViewerEntry />;
 }
