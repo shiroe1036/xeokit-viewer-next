@@ -1,4 +1,16 @@
 declare module "@xeokit/xeokit-sdk/src/viewer/Viewer.js" {
+  export type MetaObjectNode = {
+    id: string | number;
+    parentId?: string | number;
+    parent?: MetaObjectNode | null;
+    originalSystemId?: string;
+    name?: string;
+    type?: string;
+    attributes?: Record<string, unknown>;
+    external?: unknown;
+    children?: MetaObjectNode[] | null;
+  };
+
   export type ViewerConfig = {
     canvasElement?: HTMLCanvasElement;
     transparent?: boolean;
@@ -20,8 +32,18 @@ declare module "@xeokit/xeokit-sdk/src/viewer/Viewer.js" {
     };
     metaScene: {
       metaModels: Record<string, { destroy(): void } | undefined>;
+      metaObjects: Record<string, MetaObjectNode | undefined>;
+      getObjectIDsByType(type: string): string[];
+      getObjectIDsInSubtree(
+        id: string,
+        includeTypes?: string[],
+        excludeTypes?: string[],
+      ): string[];
     };
-    scene: unknown;
+    scene: {
+      objectIds: string[];
+      setObjectsVisible(ids: Array<string | number>, visible: boolean): void;
+    };
     destroy(): void;
   }
 }
