@@ -23,37 +23,20 @@
   --font-mono: var(--font-ibm-plex-mono);
 }
 
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
 html {
-  background:
-    radial-gradient(
-      circle at top left,
-      rgba(255, 126, 86, 0.24),
-      transparent 28%
-    ),
-    radial-gradient(
-      circle at top right,
-      rgba(0, 109, 119, 0.26),
-      transparent 32%
-    ),
-    linear-gradient(180deg, #efe8db 0%, #f7f3eb 46%, #f2ede3 100%);
+  background: #0f172a;
 }
 
 body {
   background: transparent;
   color: var(--foreground);
   font-family: var(--font-space-grotesk), sans-serif;
-}
-
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(16, 24, 40, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(16, 24, 40, 0.03) 1px, transparent 1px);
-  background-size: 32px 32px;
-  mask-image: radial-gradient(circle at center, black 40%, transparent 92%);
 }
 
 a,

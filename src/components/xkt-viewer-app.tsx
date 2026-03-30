@@ -212,125 +212,50 @@ function countVisibleFiles(fileVisibility: Record<string, boolean>) {
   return Object.values(fileVisibility).filter(Boolean).length;
 }
 
+void countVisibleFiles;
+
 export function XKTViewerShell() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-448 px-4 py-8 sm:px-8 lg:px-10 xl:px-12">
-      <div className="relative w-full overflow-hidden rounded-4xl border border-black/10 bg-surface p-5 shadow-[0_30px_120px_rgba(15,23,42,0.16)] backdrop-blur-xl sm:p-8 lg:p-10">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.65),transparent_30%),radial-gradient(circle_at_bottom_right,rgba(0,109,119,0.12),transparent_28%)]" />
-        <div className="relative grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start 2xl:grid-cols-[300px_minmax(0,1fr)]">
-          <section className="space-y-6">
-            <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/80 px-3 py-1 text-[0.72rem] font-medium uppercase tracking-[0.24em] text-muted">
-                <span className="h-2 w-2 rounded-full bg-accent" />
-                Dalika XKT Viewer
-              </div>
-              <div className="space-y-3">
-                <h1 className="max-w-sm text-4xl leading-none font-semibold tracking-[-0.04em] text-slate-950 sm:text-5xl">
-                  Visualisez vos fichiers XKT dans Next.js.
-                </h1>
-                <p className="max-w-md text-sm leading-7 text-muted sm:text-base">
-                  Interface client-only basée sur xeokit-sdk pour ouvrir des
-                  maquettes XKT, les indexer en backend et préparer une
-                  exploration par fichier et par objet.
-                </p>
-              </div>
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-950">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-white/10 bg-slate-900/90 px-4 backdrop-blur">
+        <div className="h-9 w-9 rounded-xl bg-white/10" />
+        <span className="font-semibold text-white">Dalika XKT</span>
+        <div className="flex-1" />
+        <div className="h-8 w-24 rounded-full bg-white/8" />
+        <div className="h-8 w-28 rounded-full bg-white/8" />
+      </header>
+      <div className="flex flex-1 overflow-hidden">
+        <aside className="flex w-72 shrink-0 flex-col border-r border-white/8 bg-slate-900">
+          <div className="flex shrink-0 gap-1 border-b border-white/8 px-2 pt-2">
+            {["Charger", "Projets", "Explorer"].map((label) => (
+              <div key={label} className="h-9 flex-1 rounded-t-xl bg-white/6" />
+            ))}
+          </div>
+          <div className="space-y-3 p-4">
+            <div className="h-10 rounded-xl bg-white/8" />
+            <div className="h-10 rounded-xl bg-white/12" />
+            <div className="h-10 rounded-xl bg-white/6" />
+          </div>
+        </aside>
+        <div className="relative flex-1 bg-slate-950">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+            <div className="max-w-md rounded-[1.6rem] border border-white/12 bg-slate-950/72 p-6 text-center text-white shadow-[0_0_80px_var(--viewer-glow)] backdrop-blur">
+              <p className="font-mono text-[0.72rem] uppercase tracking-[0.26em] text-white/55">
+                Loading
+              </p>
+              <h3 className="mt-3 text-2xl font-semibold tracking-[-0.04em]">
+                Préparation du viewer
+              </h3>
+              <p className="mt-3 text-sm leading-7 text-white/70">
+                Le rendu interactif démarre côté client. Les projets persistés
+                pourront ensuite être explorés en vue d&apos;ensemble ou fichier
+                par fichier.
+              </p>
             </div>
-
-            <div className="rounded-[1.75rem] border border-black/10 bg-surface-strong p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-950">
-                    Charger et indexer
-                  </h2>
-                  <p className="mt-1 text-sm text-muted">
-                    Les imports locaux créent un projet persistant. Les URLs
-                    distantes restent disponibles pour tester le viewer.
-                  </p>
-                </div>
-                <div className="rounded-full border border-black/10 bg-white px-3 py-1 font-mono text-xs text-muted">
-                  booting
-                </div>
-              </div>
-
-              <div className="mt-5 flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-slate-950 px-5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
-                  disabled
-                >
-                  Choisir des fichiers .xkt
-                </button>
-                <button
-                  type="button"
-                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-black/10 bg-white px-5 text-sm font-medium text-slate-950 disabled:cursor-not-allowed disabled:opacity-40"
-                  disabled
-                >
-                  Charger la démo
-                </button>
-              </div>
-
-              <div className="mt-4 space-y-3">
-                <label
-                  className="block text-sm font-medium text-slate-900"
-                  htmlFor="remote-url-shell"
-                >
-                  URL distante
-                </label>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <input
-                    id="remote-url-shell"
-                    type="url"
-                    value=""
-                    readOnly
-                    placeholder="https://.../model.xkt ou .../model.xkt.manifest.json"
-                    className="min-h-11 flex-1 rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none placeholder:text-muted/70"
-                  />
-                  <button
-                    type="button"
-                    className="inline-flex min-h-11 items-center justify-center rounded-2xl bg-accent px-5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
-                    disabled
-                  >
-                    Charger l&apos;URL
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-black/10 bg-white/70 px-4 py-3">
-              <div>
-                <p className="font-mono text-[0.72rem] uppercase tracking-[0.22em] text-muted">
-                  Contrôles scène
-                </p>
-                <p className="mt-1 text-sm text-slate-900">
-                  Initialisation du viewer...
-                </p>
-              </div>
-            </div>
-
-            <div className="relative min-h-[62vh] overflow-hidden rounded-[1.75rem] border border-slate-900/80 bg-slate-950 shadow-[0_24px_70px_rgba(2,8,23,0.28)] lg:min-h-[72vh] 2xl:min-h-[78vh]">
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.06),transparent_25%),radial-gradient(circle_at_bottom,rgba(0,109,119,0.18),transparent_32%)]" />
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-                <div className="max-w-md rounded-[1.6rem] border border-white/12 bg-slate-950/72 p-6 text-center text-white shadow-[0_0_80px_var(--viewer-glow)] backdrop-blur">
-                  <p className="font-mono text-[0.72rem] uppercase tracking-[0.26em] text-white/55">
-                    Loading
-                  </p>
-                  <h3 className="mt-3 text-2xl font-semibold tracking-[-0.04em]">
-                    Préparation du viewer
-                  </h3>
-                  <p className="mt-3 text-sm leading-7 text-white/70">
-                    Le rendu interactif démarre côté client. Les projets
-                    persistés pourront ensuite être explorés en vue
-                    d&apos;ensemble ou fichier par fichier.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </section>
+          </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -379,6 +304,10 @@ export default function XKTViewerApp() {
   const [filtersLoading, setFiltersLoading] = useState(false);
   const [objectResults, setObjectResults] =
     useState<ProjectObjectsResponse | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [activeTab, setActiveTab] = useState<
+    "charger" | "projets" | "explorer"
+  >("charger");
 
   const currentFilterState =
     viewMode === "per-file" && activeProjectFileId
@@ -1254,223 +1183,247 @@ export default function XKTViewerApp() {
   const hasProjectFiles = Boolean(
     activeProject && activeProject.files.length > 0,
   );
-  const visibleFileCount = countVisibleFiles(fileVisibility);
   const shouldShowModeControls = Boolean(
     activeProject && activeProject.files.length > 1,
   );
+  const effectiveTab =
+    activeTab === "explorer" && !hasProjectFiles ? "charger" : activeTab;
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-448 px-4 py-8 sm:px-8 lg:px-10 xl:px-12">
-      <div className="relative w-full overflow-hidden rounded-4xl border border-black/10 bg-surface p-5 shadow-[0_30px_120px_rgba(15,23,42,0.16)] backdrop-blur-xl sm:p-8 lg:p-10">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.65),transparent_30%),radial-gradient(circle_at_bottom_right,rgba(0,109,119,0.12),transparent_28%)]" />
-        <div className="relative grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)] xl:items-start 2xl:grid-cols-[320px_minmax(0,1fr)]">
-          <section className="space-y-6">
-            <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/80 px-3 py-1 text-[0.72rem] font-medium uppercase tracking-[0.24em] text-muted">
-                <span className="h-2 w-2 rounded-full bg-accent" />
-                Dalika XKT Viewer
-              </div>
-              <div className="space-y-3">
-                <h1 className="max-w-sm text-4xl leading-none font-semibold tracking-[-0.04em] text-slate-950 sm:text-5xl">
-                  Explorez vos maquettes XKT, fichier par fichier.
-                </h1>
-                <p className="max-w-md text-sm leading-7 text-muted sm:text-base">
-                  Vue d&apos;ensemble pour tout le projet, ou vue séparée pour
-                  se concentrer sur un seul fichier XKT avec ses propres
-                  filtres.
-                </p>
-              </div>
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-950 text-white">
+      {/* Hidden file input — rendered unconditionally to preserve the ref */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".xkt"
+        multiple
+        className="hidden"
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? []);
+          event.target.value = "";
+          if (files.length === 0) return;
+          void handleLocalFiles(files);
+        }}
+      />
+
+      {/* ===== TOP BAR ===== */}
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-white/10 bg-slate-900/90 px-4 backdrop-blur">
+        <button
+          type="button"
+          aria-label={sidebarOpen ? "Fermer le panneau" : "Ouvrir le panneau"}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-white/70 hover:bg-white/10"
+          onClick={() => setSidebarOpen((prev) => !prev)}
+        >
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect y="3" width="18" height="1.5" rx="0.75" fill="currentColor"/>
+            <rect y="8.25" width="18" height="1.5" rx="0.75" fill="currentColor"/>
+            <rect y="13.5" width="18" height="1.5" rx="0.75" fill="currentColor"/>
+          </svg>
+        </button>
+        <span className="font-semibold text-white">Dalika XKT</span>
+        <div className="flex flex-1 justify-center">
+          {activeProject ? (
+            <div className="flex items-center gap-2 rounded-full border border-white/12 bg-white/8 px-3 py-1">
+              <span className="text-sm font-medium text-white">{activeProject.name}</span>
+              <span className={`rounded-full border px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.2em] ${statusPillClass(activeProject.latestImportStatus)}`}>
+                {activeProject.latestImportStatus}
+              </span>
             </div>
+          ) : (
+            <span className="text-sm text-white/30">Aucun projet actif</span>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            disabled={!viewerReady || isLoading || isPersistingProject}
+            onClick={focusCurrentModel}
+            className="rounded-full border border-white/15 bg-white/8 px-4 py-1.5 text-sm font-medium text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Recentrer
+          </button>
+          <button
+            type="button"
+            disabled={!viewerReady || isLoading || isPersistingProject || !sourceDescriptor}
+            onClick={clearScene}
+            className="rounded-full border border-white/15 bg-white/8 px-4 py-1.5 text-sm font-medium text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Vider la scène
+          </button>
+        </div>
+      </header>
 
-            <div className="rounded-[1.75rem] border border-black/10 bg-surface-strong p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-              <div className="flex items-center justify-between gap-3">
+      {/* ===== BODY ===== */}
+      <div className="flex flex-1 overflow-hidden">
+
+        {/* ===== LEFT SIDEBAR ===== */}
+        <aside
+          className={`flex shrink-0 flex-col border-r border-white/8 bg-slate-900 transition-[width] duration-200 ${
+            sidebarOpen ? "w-72" : "w-0 overflow-hidden"
+          }`}
+        >
+          {/* Tab switcher */}
+          <div className="flex shrink-0 gap-1 border-b border-white/8 px-2 pt-2" role="tablist">
+            {(["charger", "projets", "explorer"] as const).map((tab) => {
+              const labels: Record<typeof tab, string> = { charger: "Charger", projets: "Projets", explorer: "Explorer" };
+              const isDisabled = tab === "explorer" && !hasProjectFiles;
+              return (
+                <button
+                  key={tab}
+                  role="tab"
+                  aria-selected={effectiveTab === tab}
+                  type="button"
+                  disabled={isDisabled}
+                  onClick={() => setActiveTab(tab)}
+                  className={`flex-1 rounded-t-xl px-2 py-2 text-sm font-medium transition ${
+                    effectiveTab === tab
+                      ? "bg-slate-800 text-white"
+                      : "text-white/50 hover:bg-white/6 hover:text-white/80"
+                  } disabled:cursor-not-allowed disabled:opacity-30`}
+                >
+                  {labels[tab]}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Tab content — scrollable */}
+          <div className="flex-1 overflow-y-auto" role="tabpanel">
+
+            {/* ===== CHARGER TAB ===== */}
+            {effectiveTab === "charger" && (
+              <div className="space-y-4 p-4">
+                {/* Project name */}
                 <div>
-                  <h2 className="text-lg font-semibold text-slate-950">
-                    Charger et indexer
-                  </h2>
-                  <p className="mt-1 text-sm text-muted">
-                    Un import local crée un projet persistant, puis charge
-                    chaque XKT comme une unité séparée dans la scène.
-                  </p>
+                  <label className="mb-1.5 block text-xs font-medium text-white/60" htmlFor="project-name">
+                    Nom du projet
+                  </label>
+                  <input
+                    id="project-name"
+                    type="text"
+                    value={projectName}
+                    onChange={(event) => setProjectName(event.target.value)}
+                    placeholder="Nom de la maquette"
+                    className="min-h-10 w-full rounded-xl border border-white/12 bg-white/6 px-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-accent"
+                  />
                 </div>
-                <div className="rounded-full border border-black/10 bg-white px-3 py-1 font-mono text-xs text-muted">
-                  {viewerReady ? "viewer ready" : "booting"}
+
+                {/* File + demo buttons */}
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    disabled={!viewerReady || isLoading || isPersistingProject}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex min-h-10 items-center justify-center rounded-xl bg-white text-sm font-medium text-slate-950 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isPersistingProject ? "Création du projet..." : "Choisir des fichiers .xkt"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!viewerReady || isLoading || isPersistingProject}
+                    onClick={() => {
+                      setRemoteUrl(DEMO_MANIFEST_URL);
+                      void loadStandaloneSource(
+                        { manifestSrc: DEMO_MANIFEST_URL },
+                        { label: "Karhumaki Bridge", detail: "Démo xeokit distante" },
+                      ).catch(() => { return; });
+                    }}
+                    className="inline-flex min-h-10 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-sm font-medium text-white hover:bg-white/14 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Charger la démo
+                  </button>
                 </div>
-              </div>
 
-              <div className="mt-4 space-y-3">
-                <label
-                  className="block text-sm font-medium text-slate-900"
-                  htmlFor="project-name"
-                >
-                  Nom du projet
-                </label>
-                <input
-                  id="project-name"
-                  type="text"
-                  value={projectName}
-                  onChange={(event) => setProjectName(event.target.value)}
-                  placeholder="Nom de la maquette à persister"
-                  className="min-h-11 w-full rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none placeholder:text-muted/70 focus:border-accent"
-                />
-              </div>
-
-              <div className="mt-5 flex flex-wrap gap-3">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xkt"
-                  multiple
-                  className="hidden"
-                  onChange={(event) => {
-                    const files = Array.from(event.target.files ?? []);
-                    event.target.value = "";
-
-                    if (files.length === 0) {
-                      return;
-                    }
-
-                    void handleLocalFiles(files);
-                  }}
-                />
-                <button
-                  type="button"
-                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-slate-950 px-5 text-sm font-medium text-white hover:-translate-y-0.5 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
-                  disabled={!viewerReady || isLoading || isPersistingProject}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  {isPersistingProject
-                    ? "Création du projet..."
-                    : "Choisir des fichiers .xkt"}
-                </button>
-                <button
-                  type="button"
-                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-black/10 bg-white px-5 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25 hover:bg-black/2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
-                  disabled={!viewerReady || isLoading || isPersistingProject}
-                  onClick={() => {
-                    setRemoteUrl(DEMO_MANIFEST_URL);
-                    void loadStandaloneSource(
-                      { manifestSrc: DEMO_MANIFEST_URL },
-                      {
-                        label: "Karhumaki Bridge",
-                        detail: "Démo xeokit distante",
-                      },
-                    ).catch(() => {
-                      return;
-                    });
-                  }}
-                >
-                  Charger la démo
-                </button>
-              </div>
-
-              <form
-                className="mt-4 space-y-3"
-                onSubmit={(event) => void handleRemoteSubmit(event)}
-              >
-                <label
-                  className="block text-sm font-medium text-slate-900"
-                  htmlFor="remote-url"
-                >
-                  URL distante
-                </label>
-                <div className="flex flex-col gap-3 sm:flex-row">
+                {/* Remote URL form */}
+                <form className="space-y-2" onSubmit={(event) => void handleRemoteSubmit(event)}>
+                  <label className="block text-xs font-medium text-white/60" htmlFor="remote-url">
+                    URL distante
+                  </label>
                   <input
                     id="remote-url"
                     type="url"
                     value={remoteUrl}
                     onChange={(event) => setRemoteUrl(event.target.value)}
-                    placeholder="https://.../model.xkt ou .../model.xkt.manifest.json"
-                    className="min-h-11 flex-1 rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none placeholder:text-muted/70 focus:border-accent"
+                    placeholder="https://.../model.xkt ou manifest.json"
+                    className="min-h-10 w-full rounded-xl border border-white/12 bg-white/6 px-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-accent"
                   />
                   <button
                     type="submit"
-                    className="inline-flex min-h-11 items-center justify-center rounded-2xl bg-accent px-5 text-sm font-medium text-white hover:-translate-y-0.5 hover:bg-[#005c65] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
-                    disabled={
-                      !viewerReady ||
-                      isLoading ||
-                      isPersistingProject ||
-                      !remoteUrl.trim()
-                    }
+                    disabled={!viewerReady || isLoading || isPersistingProject || !remoteUrl.trim()}
+                    className="inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-accent text-sm font-medium text-white hover:bg-[#005c65] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Charger l&apos;URL
                   </button>
-                </div>
-                <p className="text-xs leading-6 text-muted">
-                  Les chargements distants dépendent du CORS du serveur cible.
-                  Le mode fichier par fichier est complet pour les projets
-                  locaux persistés.
-                </p>
-              </form>
-            </div>
+                </form>
 
-            <div className="rounded-[1.75rem] border border-black/10 bg-white/82 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-950">
-                    Projets indexés
-                  </h2>
-                  <p className="mt-1 text-sm text-muted">
-                    Rouvrez une maquette persistée et retrouvez sa structure
-                    XKT.
+                {/* Hint text */}
+                {!error && (
+                  <p className="text-xs leading-5 text-white/30">
+                    Les chargements distants dépendent du CORS du serveur cible.
                   </p>
-                </div>
-                <div className="rounded-full border border-black/10 bg-slate-50 px-3 py-1 font-mono text-xs text-muted">
-                  {projects.length} projet{projects.length > 1 ? "s" : ""}
-                </div>
+                )}
+
+                {/* Error display */}
+                {error ? (
+                  <p className="rounded-xl border border-rose-400/30 bg-rose-950/40 px-3 py-2 text-sm leading-6 text-rose-300">
+                    {error}
+                  </p>
+                ) : null}
               </div>
+            )}
 
-              <div className="mt-4 space-y-3">
+            {/* ===== PROJETS TAB ===== */}
+            {effectiveTab === "projets" && (
+              <div className="space-y-3 p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium uppercase tracking-wide text-white/60">
+                    Projets indexés
+                  </span>
+                  <span className="rounded-full border border-white/12 bg-white/6 px-2 py-0.5 font-mono text-xs text-white/50">
+                    {projects.length}
+                  </span>
+                </div>
+
                 {projectsLoading ? (
-                  <p className="text-sm text-muted">
-                    Chargement des projets...
-                  </p>
+                  <p className="text-sm text-white/40">Chargement des projets...</p>
                 ) : projects.length === 0 ? (
-                  <p className="text-sm leading-6 text-muted">
-                    Aucun projet persistant pour l&apos;instant. Importez un lot
-                    `.xkt` pour créer la première maquette indexée.
+                  <p className="text-sm leading-6 text-white/40">
+                    Aucun projet persistant. Importez des fichiers `.xkt` pour commencer.
                   </p>
                 ) : (
-                  <div className="max-h-72 space-y-2 overflow-auto pr-1">
+                  <div className="space-y-2">
                     {projects.map((project) => {
-                      const isSelected = selectedProjectId === project.id;
                       const isActive = activeProjectId === project.id;
-
                       return (
                         <button
                           key={project.id}
                           type="button"
-                          className={`w-full rounded-3xl border px-4 py-3 text-left transition hover:-translate-y-0.5 ${
-                            isSelected || isActive
-                              ? "border-accent/45 bg-accent/6"
-                              : "border-black/10 bg-white"
+                          className={`w-full rounded-2xl border px-3 py-2.5 text-left transition hover:-translate-y-0.5 ${
+                            isActive
+                              ? "border-accent/45 bg-accent/12"
+                              : "border-white/10 bg-white/5 hover:bg-white/9"
                           }`}
                           onClick={() => {
                             setSelectedProjectId(project.id);
                             void openStoredProject(project.id);
                           }}
                         >
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <p className="text-sm font-semibold text-slate-950">
-                                {project.name}
-                              </p>
-                              <p className="mt-1 text-xs leading-5 text-muted">
-                                {describeProject(project)}
-                              </p>
-                            </div>
-                            <span
-                              className={`rounded-full border px-2.5 py-1 font-mono text-[0.66rem] uppercase tracking-[0.2em] ${statusPillClass(
-                                project.latestImportStatus,
-                              )}`}
-                            >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="truncate text-sm font-semibold text-white">
+                              {project.name}
+                            </p>
+                            <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.2em] ${statusPillClass(project.latestImportStatus)}`}>
                               {project.latestImportStatus}
                             </span>
                           </div>
-                          <p className="mt-2 text-xs leading-5 text-muted">
-                            {project.latestImportMessage ??
-                              "Projet prêt à être chargé dans le viewer."}
+                          <p className="mt-1 text-xs leading-5 text-white/40">
+                            {describeProject(project)}
                           </p>
+                          {project.latestImportMessage ? (
+                            <p className="mt-1 text-xs leading-5 text-white/30">
+                              {project.latestImportMessage}
+                            </p>
+                          ) : null}
                         </button>
                       );
                     })}
@@ -1478,286 +1431,180 @@ export default function XKTViewerApp() {
                 )}
 
                 {projectsError ? (
-                  <p className="text-sm leading-6 text-[#8f2d16]">
-                    Erreur projets: {projectsError}
+                  <p className="rounded-xl border border-rose-400/30 bg-rose-950/40 px-3 py-2 text-sm text-rose-300">
+                    {projectsError}
                   </p>
                 ) : null}
               </div>
-            </div>
+            )}
 
-            <div className="rounded-[1.75rem] border border-black/10 bg-white/82 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-950">
-                    Explorer les XKT
-                  </h2>
-                  <p className="mt-1 text-sm text-muted">
-                    Choisissez votre mode de lecture puis pilotez les fichiers
-                    du projet actif.
-                  </p>
-                </div>
-                <div className="rounded-full border border-black/10 bg-white px-3 py-1 font-mono text-xs text-muted">
-                  {hasProjectFiles
-                    ? `${activeProject?.files.length ?? 0} fichiers`
-                    : "inactive"}
-                </div>
-              </div>
+            {/* ===== EXPLORER TAB ===== */}
+            {effectiveTab === "explorer" && hasProjectFiles && (
+              <div className="space-y-4 p-4">
+                {/* Mode toggle */}
+                {shouldShowModeControls ? (
+                  <div className="grid grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-white/5 p-1">
+                    <button
+                      type="button"
+                      className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
+                        viewMode === "overview" ? "bg-slate-950 text-white" : "text-white/50 hover:text-white"
+                      }`}
+                      onClick={() => {
+                        setViewMode("overview");
+                        setFileVisibility(
+                          Object.fromEntries((activeProject?.files ?? []).map((f) => [f.id, true])),
+                        );
+                      }}
+                    >
+                      Vue d&apos;ensemble
+                    </button>
+                    <button
+                      type="button"
+                      className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
+                        viewMode === "per-file" ? "bg-slate-950 text-white" : "text-white/50 hover:text-white"
+                      }`}
+                      onClick={() => {
+                        setViewMode("per-file");
+                        const fallbackId = activeProjectFileId ?? activeProject?.files[0]?.id ?? null;
+                        if (!fallbackId || !activeProject) return;
+                        setActiveProjectFileId(fallbackId);
+                        setFileVisibility(
+                          Object.fromEntries(activeProject.files.map((f) => [f.id, f.id === fallbackId])),
+                        );
+                      }}
+                    >
+                      Vue séparée
+                    </button>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-emerald-400/20 bg-emerald-900/20 px-3 py-2 text-xs text-emerald-300/80">
+                    Ce projet ne contient qu&apos;un seul XKT.
+                  </div>
+                )}
 
-              {hasProjectFiles ? (
-                <div className="mt-4 space-y-4">
-                  {shouldShowModeControls ? (
-                    <div className="grid grid-cols-2 gap-2 rounded-3xl border border-black/10 bg-slate-50/70 p-1.5">
+                {/* Files list */}
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium uppercase tracking-wide text-white/40">
+                    {activeProject?.files.length ?? 0} fichier{(activeProject?.files.length ?? 0) > 1 ? "s" : ""}
+                    {viewMode === "overview" && (
                       <button
                         type="button"
-                        className={`rounded-[1.1rem] px-4 py-2.5 text-sm font-medium transition ${
-                          viewMode === "overview"
-                            ? "bg-slate-950 text-white"
-                            : "text-slate-700 hover:bg-white"
-                        }`}
+                        className="ml-2 text-accent hover:underline"
                         onClick={() => {
-                          setViewMode("overview");
+                          if (!activeProject) return;
                           setFileVisibility(
-                            Object.fromEntries(
-                              (activeProject?.files ?? []).map((file) => [
-                                file.id,
-                                true,
-                              ]),
-                            ),
-                          );
-                        }}
-                      >
-                        Vue d&apos;ensemble
-                      </button>
-                      <button
-                        type="button"
-                        className={`rounded-[1.1rem] px-4 py-2.5 text-sm font-medium transition ${
-                          viewMode === "per-file"
-                            ? "bg-slate-950 text-white"
-                            : "text-slate-700 hover:bg-white"
-                        }`}
-                        onClick={() => {
-                          setViewMode("per-file");
-                          const fallbackFileId =
-                            activeProjectFileId ??
-                            activeProject?.files[0]?.id ??
-                            null;
-
-                          if (!fallbackFileId || !activeProject) {
-                            return;
-                          }
-
-                          setActiveProjectFileId(fallbackFileId);
-                          setFileVisibility(
-                            Object.fromEntries(
-                              activeProject.files.map((file) => [
-                                file.id,
-                                file.id === fallbackFileId,
-                              ]),
-                            ),
-                          );
-                        }}
-                      >
-                        Vue séparée
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="rounded-3xl border border-emerald-200/80 bg-emerald-50/90 px-4 py-3 text-sm text-emerald-800">
-                      Ce projet ne contient qu&apos;un seul XKT. La vue séparée
-                      n&apos;est pas nécessaire.
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-black/10 bg-slate-50/80 px-4 py-3">
-                    <div>
-                      <p className="text-sm font-medium text-slate-950">
-                        {viewMode === "overview"
-                          ? "Tous les XKT restent dans la scène"
-                          : "Un seul XKT est visible à la fois"}
-                      </p>
-                      <p className="mt-1 text-xs leading-5 text-muted">
-                        {viewMode === "overview"
-                          ? `${visibleFileCount} fichier${visibleFileCount > 1 ? "s" : ""} visible${visibleFileCount > 1 ? "s" : ""}.`
-                          : activeProjectFileId
-                            ? `Fichier actif: ${activeProject?.files.find((file) => file.id === activeProjectFileId)?.fileName ?? "-"}`
-                            : "Sélectionnez un fichier actif."}
-                      </p>
-                    </div>
-                    {viewMode === "overview" ? (
-                      <button
-                        type="button"
-                        className="rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25"
-                        onClick={() => {
-                          if (!activeProject) {
-                            return;
-                          }
-
-                          setFileVisibility(
-                            Object.fromEntries(
-                              activeProject.files.map(
-                                (file) => [file.id, true] as const,
-                              ),
-                            ),
+                            Object.fromEntries(activeProject.files.map((f) => [f.id, true] as const)),
                           );
                         }}
                       >
                         Tout afficher
                       </button>
-                    ) : null}
-                  </div>
-
-                  <div className="max-h-72 space-y-2 overflow-auto pr-1">
-                    {activeProject?.files.map((file) => {
-                      const isActive = activeProjectFileId === file.id;
-                      const isVisible = fileVisibility[file.id] !== false;
-
-                      return (
-                        <div
-                          key={file.id}
-                          className={`rounded-3xl border px-4 py-3 ${
-                            isActive
-                              ? "border-accent/45 bg-accent/6"
-                              : "border-black/10 bg-white"
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-semibold text-slate-950">
-                                {file.fileName}
-                              </p>
-                              <p className="mt-1 text-xs leading-5 text-muted">
-                                {formatBytes(file.size)} · {file.objectCount}{" "}
-                                objet
-                                {file.objectCount > 1 ? "s" : ""}
-                              </p>
-                            </div>
-                            <span className="rounded-full border border-black/10 bg-slate-50 px-2.5 py-1 font-mono text-[0.66rem] uppercase tracking-[0.2em] text-muted">
-                              {isVisible ? "visible" : "masqué"}
-                            </span>
-                          </div>
-
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {viewMode === "overview" ? (
-                              <button
-                                type="button"
-                                className="rounded-full border border-black/10 bg-white px-3 py-1.5 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25"
-                                onClick={() =>
-                                  setFileVisibility((previous) => ({
-                                    ...previous,
-                                    [file.id]: !(previous[file.id] !== false),
-                                  }))
-                                }
-                              >
-                                {isVisible ? "Masquer" : "Afficher"}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                className="rounded-full border border-black/10 bg-white px-3 py-1.5 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25"
-                                onClick={() => {
-                                  if (!activeProject) {
-                                    return;
-                                  }
-
-                                  setActiveProjectFileId(file.id);
-                                  setFileVisibility(
-                                    Object.fromEntries(
-                                      activeProject.files.map((entry) => [
-                                        entry.id,
-                                        entry.id === file.id,
-                                      ]),
-                                    ),
-                                  );
-                                }}
-                              >
-                                {isActive
-                                  ? "Fichier actif"
-                                  : "Activer ce fichier"}
-                              </button>
-                            )}
-
+                    )}
+                  </p>
+                  {activeProject?.files.map((file) => {
+                    const isActive = activeProjectFileId === file.id;
+                    const isVisible = fileVisibility[file.id] !== false;
+                    return (
+                      <div
+                        key={file.id}
+                        className={`rounded-2xl border px-3 py-2.5 ${
+                          isActive ? "border-accent/40 bg-accent/10" : "border-white/10 bg-white/5"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-sm font-medium text-white">{file.fileName}</p>
+                          <span className="shrink-0 rounded-full border border-white/10 bg-white/6 px-2 py-0.5 font-mono text-[0.6rem] uppercase text-white/40">
+                            {isVisible ? "visible" : "masqué"}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-white/30">
+                          {formatBytes(file.size)} · {file.objectCount} objet{file.objectCount > 1 ? "s" : ""}
+                        </p>
+                        <div className="mt-2 flex gap-1.5">
+                          {viewMode === "overview" ? (
                             <button
                               type="button"
-                              className="rounded-full border border-black/10 bg-white px-3 py-1.5 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25"
+                              className="rounded-full border border-white/12 bg-white/8 px-3 py-1 text-xs font-medium text-white hover:bg-white/14"
+                              onClick={() =>
+                                setFileVisibility((prev) => ({
+                                  ...prev,
+                                  [file.id]: !(prev[file.id] !== false),
+                                }))
+                              }
+                            >
+                              {isVisible ? "Masquer" : "Afficher"}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="rounded-full border border-white/12 bg-white/8 px-3 py-1 text-xs font-medium text-white hover:bg-white/14"
                               onClick={() => {
-                                if (!activeProject) {
-                                  return;
-                                }
-
-                                setViewMode("per-file");
+                                if (!activeProject) return;
                                 setActiveProjectFileId(file.id);
                                 setFileVisibility(
                                   Object.fromEntries(
-                                    activeProject.files.map((entry) => [
-                                      entry.id,
-                                      entry.id === file.id,
-                                    ]),
+                                    activeProject.files.map((f) => [f.id, f.id === file.id]),
                                   ),
                                 );
                               }}
                             >
-                              Isoler
+                              {isActive ? "Fichier actif" : "Activer"}
                             </button>
-                          </div>
+                          )}
+                          <button
+                            type="button"
+                            className="rounded-full border border-white/12 bg-white/8 px-3 py-1 text-xs font-medium text-white hover:bg-white/14"
+                            onClick={() => {
+                              if (!activeProject) return;
+                              setViewMode("per-file");
+                              setActiveProjectFileId(file.id);
+                              setFileVisibility(
+                                Object.fromEntries(
+                                  activeProject.files.map((f) => [f.id, f.id === file.id]),
+                                ),
+                              );
+                            }}
+                          >
+                            Isoler
+                          </button>
                         </div>
-                      );
-                    })}
-                  </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ) : (
-                <div className="mt-4 rounded-3xl border border-dashed border-black/12 bg-slate-50/70 px-4 py-4 text-sm leading-6 text-muted">
-                  Ouvrez un projet persistant pour afficher ses fichiers XKT
-                  séparément et piloter leur visibilité.
-                </div>
-              )}
-            </div>
 
-            <div className="rounded-[1.75rem] border border-black/10 bg-white/82 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-950">
-                    Filtrer le contexte courant
-                  </h2>
-                  <p className="mt-1 text-sm text-muted">
-                    {viewMode === "per-file"
-                      ? "Filtres appliqués au fichier actif. Chaque fichier mémorise ses réglages."
-                      : "Filtres appliqués à la vue active du projet. Les fichiers masqués restent exclus visuellement."}
-                  </p>
-                </div>
-                <div className="rounded-full border border-black/10 bg-white px-3 py-1 font-mono text-xs text-muted">
-                  {activeProjectId ? "backend linked" : "inactive"}
-                </div>
-              </div>
+                {/* Filters section */}
+                <div className="space-y-3 border-t border-white/8 pt-4">
+                  <p className="text-xs font-medium uppercase tracking-wide text-white/40">Filtres</p>
 
-              <div className="mt-4 space-y-3">
-                <input
-                  type="search"
-                  value={currentFilterState.searchQuery}
-                  onChange={(event) =>
-                    updateCurrentFilters((previous) => ({
-                      ...previous,
-                      searchQuery: event.target.value,
-                    }))
-                  }
-                  placeholder={
-                    viewMode === "per-file"
-                      ? "Nom ou identifiant dans ce fichier"
-                      : "Nom ou identifiant objet"
-                  }
-                  disabled={!activeProjectId || isLoading}
-                  className="min-h-11 w-full rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none placeholder:text-muted/70 focus:border-accent disabled:cursor-not-allowed disabled:bg-slate-50"
-                />
+                  <input
+                    type="search"
+                    value={currentFilterState.searchQuery}
+                    onChange={(event) =>
+                      updateCurrentFilters((prev) => ({
+                        ...prev,
+                        searchQuery: event.target.value,
+                      }))
+                    }
+                    placeholder={
+                      viewMode === "per-file"
+                        ? "Nom ou ID dans ce fichier"
+                        : "Nom ou identifiant objet"
+                    }
+                    disabled={!activeProjectId || isLoading}
+                    className="min-h-10 w-full rounded-xl border border-white/12 bg-white/6 px-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-accent disabled:opacity-40"
+                  />
 
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                   <select
                     value={currentFilterState.selectedStorey}
                     onChange={(event) =>
-                      updateCurrentFilters((previous) => ({
-                        ...previous,
+                      updateCurrentFilters((prev) => ({
+                        ...prev,
                         selectedStorey: event.target.value,
                       }))
                     }
                     disabled={!activeProjectId || isLoading || facetsLoading}
-                    className="min-h-11 rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none focus:border-accent disabled:cursor-not-allowed disabled:bg-slate-50"
+                    className="min-h-10 w-full appearance-none rounded-xl border border-white/12 bg-slate-800 px-3 text-sm text-white outline-none focus:border-accent disabled:opacity-40"
                   >
                     <option value="">Tous les niveaux</option>
                     {facets.storeys.map((storey) => (
@@ -1770,13 +1617,13 @@ export default function XKTViewerApp() {
                   <select
                     value={currentFilterState.selectedType}
                     onChange={(event) =>
-                      updateCurrentFilters((previous) => ({
-                        ...previous,
+                      updateCurrentFilters((prev) => ({
+                        ...prev,
                         selectedType: event.target.value,
                       }))
                     }
                     disabled={!activeProjectId || isLoading || facetsLoading}
-                    className="min-h-11 rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none focus:border-accent disabled:cursor-not-allowed disabled:bg-slate-50"
+                    className="min-h-10 w-full appearance-none rounded-xl border border-white/12 bg-slate-800 px-3 text-sm text-white outline-none focus:border-accent disabled:opacity-40"
                   >
                     <option value="">Tous les types IFC</option>
                     {facets.types.map((type) => (
@@ -1785,282 +1632,152 @@ export default function XKTViewerApp() {
                       </option>
                     ))}
                   </select>
-                </div>
 
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                  <input
-                    type="text"
-                    value={currentFilterState.propertyKey}
-                    onChange={(event) =>
-                      updateCurrentFilters((previous) => ({
-                        ...previous,
-                        propertyKey: event.target.value,
-                      }))
-                    }
-                    placeholder="Propriété, ex. external.FireRating"
-                    disabled={!activeProjectId || isLoading}
-                    className="min-h-11 rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none placeholder:text-muted/70 focus:border-accent disabled:cursor-not-allowed disabled:bg-slate-50"
-                  />
-                  <input
-                    type="text"
-                    value={currentFilterState.propertyValue}
-                    onChange={(event) =>
-                      updateCurrentFilters((previous) => ({
-                        ...previous,
-                        propertyValue: event.target.value,
-                      }))
-                    }
-                    placeholder="Valeur recherchée"
-                    disabled={!activeProjectId || isLoading}
-                    className="min-h-11 rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none placeholder:text-muted/70 focus:border-accent disabled:cursor-not-allowed disabled:bg-slate-50"
-                  />
-                </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={currentFilterState.propertyKey}
+                      onChange={(event) =>
+                        updateCurrentFilters((prev) => ({
+                          ...prev,
+                          propertyKey: event.target.value,
+                        }))
+                      }
+                      placeholder="Propriété"
+                      disabled={!activeProjectId || isLoading}
+                      className="min-h-10 rounded-xl border border-white/12 bg-white/6 px-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-accent disabled:opacity-40"
+                    />
+                    <input
+                      type="text"
+                      value={currentFilterState.propertyValue}
+                      onChange={(event) =>
+                        updateCurrentFilters((prev) => ({
+                          ...prev,
+                          propertyValue: event.target.value,
+                        }))
+                      }
+                      placeholder="Valeur"
+                      disabled={!activeProjectId || isLoading}
+                      className="min-h-10 rounded-xl border border-white/12 bg-white/6 px-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-accent disabled:opacity-40"
+                    />
+                  </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs leading-6 text-muted">
-                    {activeProjectId
-                      ? `${facets.totalObjects} objets disponibles dans le contexte courant.`
-                      : "Chargez un projet persistant pour activer les filtres backend."}
-                  </p>
-                  <button
-                    type="button"
-                    className="rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
-                    disabled={!activeProjectId || !hasActiveProjectFilters}
-                    onClick={clearCurrentProjectFilters}
-                  >
-                    Réinitialiser les filtres
-                  </button>
-                </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs text-white/35">
+                      {facets.totalObjects} objets disponibles
+                    </p>
+                    <button
+                      type="button"
+                      disabled={!activeProjectId || !hasActiveProjectFilters}
+                      onClick={clearCurrentProjectFilters}
+                      className="rounded-full border border-white/12 bg-white/8 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/14 disabled:opacity-40"
+                    >
+                      Réinitialiser
+                    </button>
+                  </div>
 
-                {facetsLoading ? (
-                  <p className="text-sm text-muted">
-                    Préparation des filtres pour le contexte courant...
-                  </p>
-                ) : null}
+                  {facetsLoading ? (
+                    <p className="text-xs text-white/40">Préparation des filtres...</p>
+                  ) : null}
 
-                {filtersLoading ? (
-                  <p className="text-sm text-muted">
-                    Filtrage de la maquette en cours...
-                  </p>
-                ) : objectResults ? (
-                  <div className="space-y-3 rounded-3xl border border-black/10 bg-slate-50/80 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-sm font-medium text-slate-950">
-                        {objectResults.total} objet
-                        {objectResults.total > 1 ? "s" : ""} correspondent aux
-                        filtres.
+                  {filtersLoading ? (
+                    <p className="text-xs text-white/40">Filtrage en cours...</p>
+                  ) : objectResults ? (
+                    <div className="space-y-1.5 rounded-2xl border border-white/10 bg-white/5 p-3">
+                      <p className="text-xs font-medium text-white/60">
+                        {objectResults.total} objet{objectResults.total > 1 ? "s" : ""} correspondent
+                        {objectResults.total > objectResults.items.length
+                          ? ` (${objectResults.items.length} affichés)`
+                          : ""}
                       </p>
-                      {objectResults.total > objectResults.items.length ? (
-                        <p className="text-xs text-muted">
-                          Aperçu limité aux {objectResults.items.length}{" "}
-                          premiers résultats.
-                        </p>
-                      ) : null}
+                      {objectResults.items.slice(0, 8).map((item: ProjectObjectListItem) => (
+                        <div
+                          key={`${item.projectFileId ?? "global"}-${item.objectId}`}
+                          className="rounded-xl border border-white/8 bg-white/4 px-2.5 py-2"
+                        >
+                          <p className="truncate text-xs font-medium text-white">
+                            {item.name ?? item.objectId}
+                          </p>
+                          <p className="mt-0.5 text-[0.65rem] text-white/35">
+                            {item.type ?? "Type inconnu"}
+                            {item.storeyName ? ` · ${item.storeyName}` : ""}
+                          </p>
+                        </div>
+                      ))}
                     </div>
-                    <div className="space-y-2">
-                      {objectResults.items
-                        .slice(0, 8)
-                        .map((item: ProjectObjectListItem) => (
-                          <div
-                            key={`${item.projectFileId ?? "global"}-${item.objectId}`}
-                            className="rounded-2xl border border-black/8 bg-white px-3 py-2"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div>
-                                <p className="text-sm font-medium text-slate-950">
-                                  {item.name ?? item.objectId}
-                                </p>
-                                <p className="mt-1 text-xs leading-5 text-muted">
-                                  {item.type ?? "Type inconnu"}
-                                  {item.storeyName
-                                    ? ` · ${item.storeyName}`
-                                    : ""}
-                                </p>
-                              </div>
-                              {viewMode === "overview" && item.fileName ? (
-                                <span className="rounded-full border border-black/10 bg-slate-50 px-2.5 py-1 text-[0.66rem] uppercase tracking-[0.2em] text-muted">
-                                  {item.fileName}
-                                </span>
-                              ) : null}
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-              <article className="rounded-3xl border border-black/10 bg-white/82 p-4">
-                <p className="font-mono text-[0.7rem] uppercase tracking-[0.22em] text-muted">
-                  Source active
-                </p>
-                <p className="mt-3 text-lg font-semibold text-slate-950">
-                  {sourceDescriptor?.label ?? "Aucun modèle"}
-                </p>
-                <p className="mt-1 text-sm leading-6 text-muted">
-                  {sourceDescriptor?.detail ??
-                    "Chargez un fichier local pour créer un projet, ou une ressource distante pour tester le viewer."}
-                </p>
-              </article>
-              <article className="rounded-3xl border border-black/10 bg-white/82 p-4">
-                <p className="font-mono text-[0.7rem] uppercase tracking-[0.22em] text-muted">
-                  État du viewer
-                </p>
-                <p className="mt-3 text-lg font-semibold text-slate-950">
-                  {status}
-                </p>
-                <p className="mt-1 text-sm leading-6 text-muted">
-                  {activeProjectId
-                    ? viewMode === "overview"
-                      ? "Le projet est affiché dans sa vue d'ensemble, avec pilotage de visibilité par fichier."
-                      : "Le viewer isole le fichier actif et restaure ses filtres propres."
-                    : "Actions utiles: glisser-déposer, recentrer, vider la scène."}
-                </p>
-              </article>
-            </div>
-          </section>
-
-          <section className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-black/10 bg-white/70 px-4 py-3">
-              <div>
-                <p className="font-mono text-[0.72rem] uppercase tracking-[0.22em] text-muted">
-                  Contrôles scène
-                </p>
-                <p className="mt-1 text-sm text-slate-900">
-                  Orbite souris, molette pour zoomer, clic pour inspecter.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
-                  disabled={!viewerReady || isLoading || isPersistingProject}
-                  onClick={focusCurrentModel}
-                >
-                  Recentrer
-                </button>
-                <button
-                  type="button"
-                  className="rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
-                  disabled={
-                    !viewerReady ||
-                    isLoading ||
-                    isPersistingProject ||
-                    !sourceDescriptor
-                  }
-                  onClick={clearScene}
-                >
-                  Vider la scène
-                </button>
-              </div>
-            </div>
-
-            <div
-              className={`group relative min-h-[62vh] overflow-hidden rounded-[1.75rem] border bg-slate-950 shadow-[0_24px_70px_rgba(2,8,23,0.28)] transition-all lg:min-h-[72vh] 2xl:min-h-[78vh] ${
-                isDragging
-                  ? "border-accent shadow-[0_0_0_10px_rgba(0,109,119,0.12)]"
-                  : "border-slate-900/80"
-              }`}
-              onDragEnter={(event) => {
-                event.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragLeave={(event) => {
-                event.preventDefault();
-
-                if (
-                  event.currentTarget.contains(
-                    event.relatedTarget as Node | null,
-                  )
-                ) {
-                  return;
-                }
-
-                setIsDragging(false);
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                setIsDragging(false);
-
-                const files = Array.from(event.dataTransfer.files ?? []);
-
-                if (files.length === 0) {
-                  return;
-                }
-
-                void handleLocalFiles(files);
-              }}
-            >
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.06),transparent_25%),radial-gradient(circle_at_bottom,rgba(0,109,119,0.18),transparent_32%)]" />
-              <canvas
-                ref={canvasRef}
-                className="absolute inset-0 h-full w-full"
-              />
-
-              <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between px-4 py-4">
-                <div className="rounded-full border border-white/12 bg-white/10 px-3 py-1 font-mono text-[0.68rem] uppercase tracking-[0.22em] text-white/82 backdrop-blur">
-                  xeokit canvas
-                </div>
-                <div className="rounded-full border border-white/12 bg-white/10 px-3 py-1 font-mono text-[0.68rem] uppercase tracking-[0.22em] text-white/82 backdrop-blur">
-                  {isLoading
-                    ? "loading"
-                    : sourceDescriptor
-                      ? viewMode === "per-file"
-                        ? "single file focus"
-                        : "overview"
-                      : "standby"}
+                  ) : null}
                 </div>
               </div>
+            )}
+          </div>
+        </aside>
 
-              {!sourceDescriptor && !isLoading ? (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-                  <div className="max-w-md rounded-[1.6rem] border border-white/12 bg-slate-950/72 p-6 text-center text-white shadow-[0_0_80px_var(--viewer-glow)] backdrop-blur">
-                    <p className="font-mono text-[0.72rem] uppercase tracking-[0.26em] text-white/55">
-                      Drag and drop
-                    </p>
-                    <h3 className="mt-3 text-2xl font-semibold tracking-[-0.04em]">
-                      Déposez un ou plusieurs fichiers `.xkt`
-                    </h3>
-                    <p className="mt-3 text-sm leading-7 text-white/70">
-                      Chaque import local crée un projet persistant, puis charge
-                      chaque XKT séparément pour permettre une vue
-                      d&apos;ensemble et une vue isolée par fichier.
-                    </p>
-                  </div>
-                </div>
-              ) : null}
+        {/* ===== CANVAS AREA ===== */}
+        <div
+          className={`relative flex-1 overflow-hidden transition-all ${
+            isDragging ? "ring-4 ring-inset ring-accent/50" : ""
+          }`}
+          onDragEnter={(event) => {
+            event.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={(event) => {
+            event.preventDefault();
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+            setIsDragging(false);
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            setIsDragging(false);
+            const files = Array.from(event.dataTransfer.files ?? []);
+            if (files.length === 0) return;
+            void handleLocalFiles(files);
+          }}
+        >
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.04),transparent_25%),radial-gradient(circle_at_bottom,rgba(0,109,119,0.14),transparent_32%)]" />
+          <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
-              {isLoading ? (
-                <div className="pointer-events-none absolute inset-0 flex items-end justify-start p-4">
-                  <div className="rounded-2xl border border-white/12 bg-slate-950/78 px-4 py-3 text-sm text-white/80 backdrop-blur">
-                    {status}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="rounded-3xl border border-black/10 bg-white/80 p-4">
-              {error ? (
-                <p className="text-sm leading-6 text-[#8f2d16]">
-                  Erreur: {error}
+          {/* Drag-and-drop prompt */}
+          {!sourceDescriptor && !isLoading ? (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+              <div className="max-w-md rounded-[1.6rem] border border-white/12 bg-slate-950/72 p-6 text-center text-white shadow-[0_0_80px_var(--viewer-glow)] backdrop-blur">
+                <p className="font-mono text-[0.72rem] uppercase tracking-[0.26em] text-white/55">
+                  Drag and drop
                 </p>
-              ) : (
-                <p className="text-sm leading-6 text-muted">
-                  Conseil: pour un projet local multi-XKT, chargez tous les
-                  fichiers ensemble afin de conserver une vue d&apos;ensemble
-                  cohérente et une navigation séparée par fichier.
+                <h3 className="mt-3 text-2xl font-semibold tracking-[-0.04em]">
+                  Déposez un ou plusieurs fichiers `.xkt`
+                </h3>
+                <p className="mt-3 text-sm leading-7 text-white/70">
+                  Chaque import local crée un projet persistant, puis charge chaque XKT
+                  séparément pour permettre une vue d&apos;ensemble et une vue isolée par fichier.
                 </p>
-              )}
+              </div>
             </div>
-          </section>
+          ) : null}
+
+          {/* Bottom-left floating status */}
+          {(sourceDescriptor ?? isLoading) ? (
+            <div className="pointer-events-none absolute bottom-4 left-4 max-w-sm rounded-2xl border border-white/12 bg-slate-950/70 px-3 py-2 text-sm text-white/80 backdrop-blur">
+              {status}
+            </div>
+          ) : null}
+
+          {/* Top-right floating view mode badge */}
+          <div className="pointer-events-none absolute right-4 top-4 rounded-full border border-white/12 bg-white/10 px-3 py-1 font-mono text-[0.68rem] uppercase tracking-[0.22em] text-white/80 backdrop-blur">
+            {isLoading
+              ? "loading"
+              : sourceDescriptor
+                ? viewMode === "per-file"
+                  ? "single file focus"
+                  : "overview"
+                : "standby"}
+          </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
