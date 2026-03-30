@@ -1214,18 +1214,41 @@ export default function XKTViewerApp() {
           className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-white/70 hover:bg-white/10"
           onClick={() => setSidebarOpen((prev) => !prev)}
         >
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <rect y="3" width="18" height="1.5" rx="0.75" fill="currentColor"/>
-            <rect y="8.25" width="18" height="1.5" rx="0.75" fill="currentColor"/>
-            <rect y="13.5" width="18" height="1.5" rx="0.75" fill="currentColor"/>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 18 18"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <rect y="3" width="18" height="1.5" rx="0.75" fill="currentColor" />
+            <rect
+              y="8.25"
+              width="18"
+              height="1.5"
+              rx="0.75"
+              fill="currentColor"
+            />
+            <rect
+              y="13.5"
+              width="18"
+              height="1.5"
+              rx="0.75"
+              fill="currentColor"
+            />
           </svg>
         </button>
         <span className="font-semibold text-white">Dalika XKT</span>
         <div className="flex flex-1 justify-center">
           {activeProject ? (
             <div className="flex items-center gap-2 rounded-full border border-white/12 bg-white/8 px-3 py-1">
-              <span className="text-sm font-medium text-white">{activeProject.name}</span>
-              <span className={`rounded-full border px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.2em] ${statusPillClass(activeProject.latestImportStatus)}`}>
+              <span className="text-sm font-medium text-white">
+                {activeProject.name}
+              </span>
+              <span
+                className={`rounded-full border px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.2em] ${statusPillClass(activeProject.latestImportStatus)}`}
+              >
                 {activeProject.latestImportStatus}
               </span>
             </div>
@@ -1244,7 +1267,12 @@ export default function XKTViewerApp() {
           </button>
           <button
             type="button"
-            disabled={!viewerReady || isLoading || isPersistingProject || !sourceDescriptor}
+            disabled={
+              !viewerReady ||
+              isLoading ||
+              isPersistingProject ||
+              !sourceDescriptor
+            }
             onClick={clearScene}
             className="rounded-full border border-white/15 bg-white/8 px-4 py-1.5 text-sm font-medium text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -1255,7 +1283,6 @@ export default function XKTViewerApp() {
 
       {/* ===== BODY ===== */}
       <div className="flex flex-1 overflow-hidden">
-
         {/* ===== LEFT SIDEBAR ===== */}
         <aside
           className={`flex shrink-0 flex-col border-r border-white/8 bg-slate-900 transition-[width] duration-200 ${
@@ -1263,9 +1290,16 @@ export default function XKTViewerApp() {
           }`}
         >
           {/* Tab switcher */}
-          <div className="flex shrink-0 gap-1 border-b border-white/8 px-2 pt-2" role="tablist">
+          <div
+            className="flex shrink-0 gap-1 border-b border-white/8 px-2 pt-2"
+            role="tablist"
+          >
             {(["charger", "projets", "explorer"] as const).map((tab) => {
-              const labels: Record<typeof tab, string> = { charger: "Charger", projets: "Projets", explorer: "Explorer" };
+              const labels: Record<typeof tab, string> = {
+                charger: "Charger",
+                projets: "Projets",
+                explorer: "Explorer",
+              };
               const isDisabled = tab === "explorer" && !hasProjectFiles;
               return (
                 <button
@@ -1289,13 +1323,15 @@ export default function XKTViewerApp() {
 
           {/* Tab content — scrollable */}
           <div className="flex-1 overflow-y-auto" role="tabpanel">
-
             {/* ===== CHARGER TAB ===== */}
             {effectiveTab === "charger" && (
               <div className="space-y-4 p-4">
                 {/* Project name */}
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-white/60" htmlFor="project-name">
+                  <label
+                    className="mb-1.5 block text-xs font-medium text-white/60"
+                    htmlFor="project-name"
+                  >
                     Nom du projet
                   </label>
                   <input
@@ -1316,7 +1352,9 @@ export default function XKTViewerApp() {
                     onClick={() => fileInputRef.current?.click()}
                     className="inline-flex min-h-10 items-center justify-center rounded-xl bg-white text-sm font-medium text-slate-950 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    {isPersistingProject ? "Création du projet..." : "Choisir des fichiers .xkt"}
+                    {isPersistingProject
+                      ? "Création du projet..."
+                      : "Choisir des fichiers .xkt"}
                   </button>
                   <button
                     type="button"
@@ -1325,8 +1363,13 @@ export default function XKTViewerApp() {
                       setRemoteUrl(DEMO_MANIFEST_URL);
                       void loadStandaloneSource(
                         { manifestSrc: DEMO_MANIFEST_URL },
-                        { label: "Karhumaki Bridge", detail: "Démo xeokit distante" },
-                      ).catch(() => { return; });
+                        {
+                          label: "Karhumaki Bridge",
+                          detail: "Démo xeokit distante",
+                        },
+                      ).catch(() => {
+                        return;
+                      });
                     }}
                     className="inline-flex min-h-10 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-sm font-medium text-white hover:bg-white/14 disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -1335,8 +1378,14 @@ export default function XKTViewerApp() {
                 </div>
 
                 {/* Remote URL form */}
-                <form className="space-y-2" onSubmit={(event) => void handleRemoteSubmit(event)}>
-                  <label className="block text-xs font-medium text-white/60" htmlFor="remote-url">
+                <form
+                  className="space-y-2"
+                  onSubmit={(event) => void handleRemoteSubmit(event)}
+                >
+                  <label
+                    className="block text-xs font-medium text-white/60"
+                    htmlFor="remote-url"
+                  >
                     URL distante
                   </label>
                   <input
@@ -1349,7 +1398,12 @@ export default function XKTViewerApp() {
                   />
                   <button
                     type="submit"
-                    disabled={!viewerReady || isLoading || isPersistingProject || !remoteUrl.trim()}
+                    disabled={
+                      !viewerReady ||
+                      isLoading ||
+                      isPersistingProject ||
+                      !remoteUrl.trim()
+                    }
                     className="inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-accent text-sm font-medium text-white hover:bg-[#005c65] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Charger l&apos;URL
@@ -1385,10 +1439,13 @@ export default function XKTViewerApp() {
                 </div>
 
                 {projectsLoading ? (
-                  <p className="text-sm text-white/40">Chargement des projets...</p>
+                  <p className="text-sm text-white/40">
+                    Chargement des projets...
+                  </p>
                 ) : projects.length === 0 ? (
                   <p className="text-sm leading-6 text-white/40">
-                    Aucun projet persistant. Importez des fichiers `.xkt` pour commencer.
+                    Aucun projet persistant. Importez des fichiers `.xkt` pour
+                    commencer.
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -1412,7 +1469,9 @@ export default function XKTViewerApp() {
                             <p className="truncate text-sm font-semibold text-white">
                               {project.name}
                             </p>
-                            <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.2em] ${statusPillClass(project.latestImportStatus)}`}>
+                            <span
+                              className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.2em] ${statusPillClass(project.latestImportStatus)}`}
+                            >
                               {project.latestImportStatus}
                             </span>
                           </div>
@@ -1447,12 +1506,19 @@ export default function XKTViewerApp() {
                     <button
                       type="button"
                       className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
-                        viewMode === "overview" ? "bg-slate-950 text-white" : "text-white/50 hover:text-white"
+                        viewMode === "overview"
+                          ? "bg-slate-950 text-white"
+                          : "text-white/50 hover:text-white"
                       }`}
                       onClick={() => {
                         setViewMode("overview");
                         setFileVisibility(
-                          Object.fromEntries((activeProject?.files ?? []).map((f) => [f.id, true])),
+                          Object.fromEntries(
+                            (activeProject?.files ?? []).map((f) => [
+                              f.id,
+                              true,
+                            ]),
+                          ),
                         );
                       }}
                     >
@@ -1461,15 +1527,25 @@ export default function XKTViewerApp() {
                     <button
                       type="button"
                       className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
-                        viewMode === "per-file" ? "bg-slate-950 text-white" : "text-white/50 hover:text-white"
+                        viewMode === "per-file"
+                          ? "bg-slate-950 text-white"
+                          : "text-white/50 hover:text-white"
                       }`}
                       onClick={() => {
                         setViewMode("per-file");
-                        const fallbackId = activeProjectFileId ?? activeProject?.files[0]?.id ?? null;
+                        const fallbackId =
+                          activeProjectFileId ??
+                          activeProject?.files[0]?.id ??
+                          null;
                         if (!fallbackId || !activeProject) return;
                         setActiveProjectFileId(fallbackId);
                         setFileVisibility(
-                          Object.fromEntries(activeProject.files.map((f) => [f.id, f.id === fallbackId])),
+                          Object.fromEntries(
+                            activeProject.files.map((f) => [
+                              f.id,
+                              f.id === fallbackId,
+                            ]),
+                          ),
                         );
                       }}
                     >
@@ -1485,7 +1561,8 @@ export default function XKTViewerApp() {
                 {/* Files list */}
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium uppercase tracking-wide text-white/40">
-                    {activeProject?.files.length ?? 0} fichier{(activeProject?.files.length ?? 0) > 1 ? "s" : ""}
+                    {activeProject?.files.length ?? 0} fichier
+                    {(activeProject?.files.length ?? 0) > 1 ? "s" : ""}
                     {viewMode === "overview" && (
                       <button
                         type="button"
@@ -1493,7 +1570,11 @@ export default function XKTViewerApp() {
                         onClick={() => {
                           if (!activeProject) return;
                           setFileVisibility(
-                            Object.fromEntries(activeProject.files.map((f) => [f.id, true] as const)),
+                            Object.fromEntries(
+                              activeProject.files.map(
+                                (f) => [f.id, true] as const,
+                              ),
+                            ),
                           );
                         }}
                       >
@@ -1508,17 +1589,22 @@ export default function XKTViewerApp() {
                       <div
                         key={file.id}
                         className={`rounded-2xl border px-3 py-2.5 ${
-                          isActive ? "border-accent/40 bg-accent/10" : "border-white/10 bg-white/5"
+                          isActive
+                            ? "border-accent/40 bg-accent/10"
+                            : "border-white/10 bg-white/5"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-sm font-medium text-white">{file.fileName}</p>
+                          <p className="truncate text-sm font-medium text-white">
+                            {file.fileName}
+                          </p>
                           <span className="shrink-0 rounded-full border border-white/10 bg-white/6 px-2 py-0.5 font-mono text-[0.6rem] uppercase text-white/40">
                             {isVisible ? "visible" : "masqué"}
                           </span>
                         </div>
                         <p className="mt-0.5 text-xs text-white/30">
-                          {formatBytes(file.size)} · {file.objectCount} objet{file.objectCount > 1 ? "s" : ""}
+                          {formatBytes(file.size)} · {file.objectCount} objet
+                          {file.objectCount > 1 ? "s" : ""}
                         </p>
                         <div className="mt-2 flex gap-1.5">
                           {viewMode === "overview" ? (
@@ -1543,7 +1629,10 @@ export default function XKTViewerApp() {
                                 setActiveProjectFileId(file.id);
                                 setFileVisibility(
                                   Object.fromEntries(
-                                    activeProject.files.map((f) => [f.id, f.id === file.id]),
+                                    activeProject.files.map((f) => [
+                                      f.id,
+                                      f.id === file.id,
+                                    ]),
                                   ),
                                 );
                               }}
@@ -1560,7 +1649,10 @@ export default function XKTViewerApp() {
                               setActiveProjectFileId(file.id);
                               setFileVisibility(
                                 Object.fromEntries(
-                                  activeProject.files.map((f) => [f.id, f.id === file.id]),
+                                  activeProject.files.map((f) => [
+                                    f.id,
+                                    f.id === file.id,
+                                  ]),
                                 ),
                               );
                             }}
@@ -1575,7 +1667,9 @@ export default function XKTViewerApp() {
 
                 {/* Filters section */}
                 <div className="space-y-3 border-t border-white/8 pt-4">
-                  <p className="text-xs font-medium uppercase tracking-wide text-white/40">Filtres</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-white/40">
+                    Filtres
+                  </p>
 
                   <input
                     type="search"
@@ -1677,33 +1771,40 @@ export default function XKTViewerApp() {
                   </div>
 
                   {facetsLoading ? (
-                    <p className="text-xs text-white/40">Préparation des filtres...</p>
+                    <p className="text-xs text-white/40">
+                      Préparation des filtres...
+                    </p>
                   ) : null}
 
                   {filtersLoading ? (
-                    <p className="text-xs text-white/40">Filtrage en cours...</p>
+                    <p className="text-xs text-white/40">
+                      Filtrage en cours...
+                    </p>
                   ) : objectResults ? (
                     <div className="space-y-1.5 rounded-2xl border border-white/10 bg-white/5 p-3">
                       <p className="text-xs font-medium text-white/60">
-                        {objectResults.total} objet{objectResults.total > 1 ? "s" : ""} correspondent
+                        {objectResults.total} objet
+                        {objectResults.total > 1 ? "s" : ""} correspondent
                         {objectResults.total > objectResults.items.length
                           ? ` (${objectResults.items.length} affichés)`
                           : ""}
                       </p>
-                      {objectResults.items.slice(0, 8).map((item: ProjectObjectListItem) => (
-                        <div
-                          key={`${item.projectFileId ?? "global"}-${item.objectId}`}
-                          className="rounded-xl border border-white/8 bg-white/4 px-2.5 py-2"
-                        >
-                          <p className="truncate text-xs font-medium text-white">
-                            {item.name ?? item.objectId}
-                          </p>
-                          <p className="mt-0.5 text-[0.65rem] text-white/35">
-                            {item.type ?? "Type inconnu"}
-                            {item.storeyName ? ` · ${item.storeyName}` : ""}
-                          </p>
-                        </div>
-                      ))}
+                      {objectResults.items
+                        .slice(0, 8)
+                        .map((item: ProjectObjectListItem) => (
+                          <div
+                            key={`${item.projectFileId ?? "global"}-${item.objectId}`}
+                            className="rounded-xl border border-white/8 bg-white/4 px-2.5 py-2"
+                          >
+                            <p className="truncate text-xs font-medium text-white">
+                              {item.name ?? item.objectId}
+                            </p>
+                            <p className="mt-0.5 text-[0.65rem] text-white/35">
+                              {item.type ?? "Type inconnu"}
+                              {item.storeyName ? ` · ${item.storeyName}` : ""}
+                            </p>
+                          </div>
+                        ))}
                     </div>
                   ) : null}
                 </div>
@@ -1727,7 +1828,10 @@ export default function XKTViewerApp() {
           }}
           onDragLeave={(event) => {
             event.preventDefault();
-            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+            if (
+              event.currentTarget.contains(event.relatedTarget as Node | null)
+            )
+              return;
             setIsDragging(false);
           }}
           onDrop={(event) => {
@@ -1752,8 +1856,9 @@ export default function XKTViewerApp() {
                   Déposez un ou plusieurs fichiers `.xkt`
                 </h3>
                 <p className="mt-3 text-sm leading-7 text-white/70">
-                  Chaque import local crée un projet persistant, puis charge chaque XKT
-                  séparément pour permettre une vue d&apos;ensemble et une vue isolée par fichier.
+                  Chaque import local crée un projet persistant, puis charge
+                  chaque XKT séparément pour permettre une vue d&apos;ensemble
+                  et une vue isolée par fichier.
                 </p>
               </div>
             </div>
