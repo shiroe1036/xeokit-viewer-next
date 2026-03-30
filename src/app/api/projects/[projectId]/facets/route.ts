@@ -4,15 +4,21 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ projectId: string }> },
 ) {
   const { projectId } = await context.params;
+  const { searchParams } = new URL(request.url);
+  const projectFileId = searchParams.get("fileId")?.trim() || "";
+  const where = {
+    projectId,
+    ...(projectFileId ? { projectFileId } : {}),
+  };
 
   const [types, storeys, totalObjects] = await Promise.all([
     prisma.projectObject.findMany({
       where: {
-        projectId,
+        ...where,
         type: {
           not: null,
         },
@@ -27,7 +33,7 @@ export async function GET(
     }),
     prisma.projectObject.findMany({
       where: {
-        projectId,
+        ...where,
         storeyName: {
           not: null,
         },
@@ -41,9 +47,7 @@ export async function GET(
       },
     }),
     prisma.projectObject.count({
-      where: {
-        projectId,
-      },
+      where,
     }),
   ]);
 

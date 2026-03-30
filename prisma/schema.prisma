@@ -42,6 +42,7 @@ model ProjectFile {
   sortOrder  Int      @default(0)
   createdAt  DateTime @default(now())
   project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  objects    ProjectObject[]
 
   @@index([projectId, sortOrder])
 }
@@ -64,6 +65,7 @@ model ImportJob {
 model ProjectObject {
   id             String    @id @default(cuid())
   projectId      String
+  projectFileId  String?
   importJobId    String?
   objectId       String
   parentObjectId String?
@@ -77,9 +79,10 @@ model ProjectObject {
   properties     Json?
   createdAt      DateTime  @default(now())
   project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectFile    ProjectFile? @relation(fields: [projectFileId], references: [id], onDelete: SetNull)
   importJob      ImportJob? @relation(fields: [importJobId], references: [id], onDelete: SetNull)
 
-  @@unique([projectId, objectId])
-  @@index([projectId, type])
-  @@index([projectId, storeyName])
+  @@unique([projectId, projectFileId, objectId])
+  @@index([projectId, projectFileId, type])
+  @@index([projectId, projectFileId, storeyName])
 }

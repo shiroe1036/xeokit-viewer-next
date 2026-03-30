@@ -17,6 +17,9 @@ function serializeProject(project: {
     mediaType: string;
     checksum: string;
     sortOrder: number;
+    _count: {
+      objects: number;
+    };
   }>;
   importJobs: Array<{
     status: "UPLOADED" | "INDEXING" | "READY" | "FAILED";
@@ -49,6 +52,7 @@ function serializeProject(project: {
       mediaType: file.mediaType,
       checksum: file.checksum,
       sortOrder: file.sortOrder,
+      objectCount: file._count.objects,
       url: getStoredFileUrl(project.id, file.id),
     })),
   };
@@ -76,6 +80,11 @@ export async function GET(
           mediaType: true,
           checksum: true,
           sortOrder: true,
+          _count: {
+            select: {
+              objects: true,
+            },
+          },
         },
       },
       importJobs: {

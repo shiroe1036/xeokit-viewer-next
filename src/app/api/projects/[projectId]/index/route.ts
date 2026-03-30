@@ -20,6 +20,11 @@ export async function POST(
       id: projectId,
     },
     include: {
+      files: {
+        select: {
+          id: true,
+        },
+      },
       importJobs: {
         orderBy: {
           createdAt: "desc",
@@ -31,6 +36,18 @@ export async function POST(
 
   if (!project) {
     return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
+  }
+
+  const availableFileIds = new Set(project.files.map((file) => file.id));
+  const invalidFileId = payload.objects.find(
+    (object) => !availableFileIds.has(object.projectFileId),
+  )?.projectFileId;
+
+  if (invalidFileId) {
+    return NextResponse.json(
+      { error: "Un objet indexé référence un fichier XKT inconnu." },
+      { status: 400 },
+    );
   }
 
   const importJob =

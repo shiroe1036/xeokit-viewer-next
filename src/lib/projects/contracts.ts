@@ -22,6 +22,7 @@ export type ProjectFileSummary = {
   mediaType: string;
   checksum: string;
   sortOrder: number;
+  objectCount: number;
   url: string;
 };
 
@@ -40,6 +41,8 @@ export type ProjectObjectListItem = {
   name: string | null;
   type: string | null;
   storeyName: string | null;
+  projectFileId: string | null;
+  fileName: string | null;
 };
 
 export type ProjectObjectsResponse = {
@@ -49,6 +52,7 @@ export type ProjectObjectsResponse = {
 };
 
 export const importedProjectObjectSchema = z.object({
+  projectFileId: z.string().min(1),
   objectId: z.string().min(1),
   parentObjectId: z.string().min(1).nullable().optional(),
   originalSystemId: z.string().min(1).nullable().optional(),

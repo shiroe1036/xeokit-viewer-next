@@ -45,7 +45,10 @@ function flattenProperties(
   return entries;
 }
 
-export function createPropertyFilterToken(propertyKey: string, propertyValue?: string) {
+export function createPropertyFilterToken(
+  propertyKey: string,
+  propertyValue?: string,
+) {
   const normalizedKey = normalizeToken(propertyKey);
 
   if (!normalizedKey) {
@@ -53,7 +56,9 @@ export function createPropertyFilterToken(propertyKey: string, propertyValue?: s
   }
 
   const normalizedValue = normalizeToken(propertyValue);
-  return normalizedValue ? `${normalizedKey}:${normalizedValue}` : `${normalizedKey}:`;
+  return normalizedValue
+    ? `${normalizedKey}:${normalizedValue}`
+    : `${normalizedKey}:`;
 }
 
 export function chunkRecords<T>(items: T[], size: number) {
@@ -100,6 +105,7 @@ export function createProjectObjectRecord(
 
   return {
     projectId,
+    projectFileId: object.projectFileId.trim(),
     importJobId,
     objectId: object.objectId.trim(),
     parentObjectId: object.parentObjectId?.trim() || null,

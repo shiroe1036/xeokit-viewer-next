@@ -3,21 +3,22 @@
 import type {
   ProjectDetail,
   ProjectFacetsResponse,
+  ProjectObjectListItem,
   ProjectObjectsResponse,
   ProjectSummary,
 } from "@/lib/projects/contracts";
 import type {
-  XKTLoaderPlugin,
   LoadXKTModel,
   LoadedXKTModel,
+  XKTLoaderPlugin,
 } from "@xeokit/xeokit-sdk/src/plugins/XKTLoaderPlugin/XKTLoaderPlugin.js";
 import type {
   MetaObjectNode,
   Viewer,
 } from "@xeokit/xeokit-sdk/src/viewer/Viewer.js";
 import {
-  useCallback,
   startTransition,
+  useCallback,
   useDeferredValue,
   useEffect,
   useRef,
@@ -40,12 +41,25 @@ type ApiError = {
   error?: string;
 };
 
-type LocalManifest = NonNullable<LoadXKTModel["manifest"]>;
+type ViewMode = "overview" | "per-file";
 
-type LocalXKTEntry = {
+type ProjectFilterState = {
+  searchQuery: string;
+  selectedStorey: string;
+  selectedType: string;
+  propertyKey: string;
+  propertyValue: string;
+};
+
+type SceneEntry = {
   key: string;
-  file: File;
-  buffer: ArrayBuffer;
+  modelId: string;
+  label: string;
+  model: LoadedModelInstance;
+  objectIds: string[];
+  metaObjectIds: string[];
+  projectFileId: string | null;
+  fileName: string | null;
 };
 
 const EMPTY_FACETS: ProjectFacetsResponse = {
@@ -53,6 +67,16 @@ const EMPTY_FACETS: ProjectFacetsResponse = {
   storeys: [],
   types: [],
 };
+
+function createEmptyFilterState(): ProjectFilterState {
+  return {
+    searchQuery: "",
+    selectedStorey: "",
+    selectedType: "",
+    propertyKey: "",
+    propertyValue: "",
+  };
+}
 
 function formatBytes(size: number) {
   if (size < 1024) {
@@ -64,17 +88,6 @@ function formatBytes(size: number) {
   }
 
   return `${(size / (1024 * 1024)).toFixed(2)} Mo`;
-}
-
-function summarizeFileNames(files: File[]) {
-  if (files.length <= 3) {
-    return files.map((file) => file.name).join(", ");
-  }
-
-  return `${files
-    .slice(0, 3)
-    .map((file) => file.name)
-    .join(", ")}, ...`;
 }
 
 function sortFilesByName(files: File[]) {
@@ -103,7 +116,9 @@ function inferProjectName(files: File[], explicitName: string) {
   )}`;
 }
 
-function describeProject(project: Pick<ProjectSummary, "fileCount" | "totalSize" | "objectCount">) {
+function describeProject(
+  project: Pick<ProjectSummary, "fileCount" | "totalSize" | "objectCount">,
+) {
   return `${project.fileCount} fichiers · ${formatBytes(project.totalSize)} · ${project.objectCount} objets indexés`;
 }
 
@@ -134,8 +149,13 @@ function findStorey(metaObject: MetaObjectNode | null | undefined) {
   return null;
 }
 
-function extractIndexedObjects(metaObjects: Record<string, MetaObjectNode | undefined>) {
-  return Object.values(metaObjects)
+function extractIndexedObjects(
+  metaObjects: Record<string, MetaObjectNode | undefined>,
+  metaObjectIds: string[],
+  projectFileId: string,
+) {
+  return metaObjectIds
+    .map((metaObjectId) => metaObjects[metaObjectId])
     .filter((metaObject): metaObject is MetaObjectNode => Boolean(metaObject))
     .map((metaObject) => {
       const storey = findStorey(metaObject);
@@ -147,6 +167,7 @@ function extractIndexedObjects(metaObjects: Record<string, MetaObjectNode | unde
       };
 
       return {
+        projectFileId,
         objectId: String(metaObject.id),
         parentObjectId: metaObject.parent ? String(metaObject.parent.id) : null,
         originalSystemId: metaObject.originalSystemId ?? null,
@@ -167,6 +188,30 @@ async function parseJsonResponse<T>(response: Response) {
   }
 }
 
+async function fetchJSONResource(resource: string | number) {
+  const response = await fetch(String(resource));
+
+  if (!response.ok) {
+    throw new Error(`Impossible de charger ${resource}.`);
+  }
+
+  return response.json();
+}
+
+async function fetchArrayBufferResource(resource: string | number) {
+  const response = await fetch(String(resource));
+
+  if (!response.ok) {
+    throw new Error(`Impossible de charger ${resource}.`);
+  }
+
+  return response.arrayBuffer();
+}
+
+function countVisibleFiles(fileVisibility: Record<string, boolean>) {
+  return Object.values(fileVisibility).filter(Boolean).length;
+}
+
 export function XKTViewerShell() {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-448 px-4 py-8 sm:px-8 lg:px-10 xl:px-12">
@@ -185,8 +230,8 @@ export function XKTViewerShell() {
                 </h1>
                 <p className="max-w-md text-sm leading-7 text-muted sm:text-base">
                   Interface client-only basée sur xeokit-sdk pour ouvrir des
-                  maquettes XKT, les indexer en backend et préparer le filtrage
-                  par objet, niveau et catégorie.
+                  maquettes XKT, les indexer en backend et préparer une
+                  exploration par fichier et par objet.
                 </p>
               </div>
             </div>
@@ -276,7 +321,8 @@ export function XKTViewerShell() {
                   </h3>
                   <p className="mt-3 text-sm leading-7 text-white/70">
                     Le rendu interactif démarre côté client. Les projets
-                    multi-XKT locaux seront assemblés automatiquement.
+                    persistés pourront ensuite être explorés en vue
+                    d&apos;ensemble ou fichier par fichier.
                   </p>
                 </div>
               </div>
@@ -293,8 +339,7 @@ export default function XKTViewerApp() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const viewerRef = useRef<ViewerInstance | null>(null);
   const loaderRef = useRef<LoaderInstance | null>(null);
-  const currentModelRef = useRef<LoadedModelInstance | null>(null);
-  const localXKTStoreRef = useRef<Map<string, ArrayBuffer>>(new Map());
+  const sceneEntriesRef = useRef<Map<string, SceneEntry>>(new Map());
 
   const [viewerReady, setViewerReady] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -308,27 +353,48 @@ export default function XKTViewerApp() {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState<string | null>(null);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
+    null,
+  );
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [activeProject, setActiveProject] = useState<ProjectDetail | null>(
+    null,
+  );
   const [isPersistingProject, setIsPersistingProject] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>("overview");
+  const [activeProjectFileId, setActiveProjectFileId] = useState<string | null>(
+    null,
+  );
+  const [fileVisibility, setFileVisibility] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [overviewFilters, setOverviewFilters] = useState<ProjectFilterState>(
+    createEmptyFilterState(),
+  );
+  const [fileFiltersById, setFileFiltersById] = useState<
+    Record<string, ProjectFilterState>
+  >({});
   const [facets, setFacets] = useState<ProjectFacetsResponse>(EMPTY_FACETS);
+  const [facetsLoading, setFacetsLoading] = useState(false);
   const [filtersLoading, setFiltersLoading] = useState(false);
   const [objectResults, setObjectResults] =
     useState<ProjectObjectsResponse | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedStorey, setSelectedStorey] = useState("");
-  const [selectedType, setSelectedType] = useState("");
-  const [propertyKey, setPropertyKey] = useState("");
-  const [propertyValue, setPropertyValue] = useState("");
 
-  const deferredSearchQuery = useDeferredValue(searchQuery);
-  const deferredPropertyValue = useDeferredValue(propertyValue);
+  const currentFilterState =
+    viewMode === "per-file" && activeProjectFileId
+      ? (fileFiltersById[activeProjectFileId] ?? createEmptyFilterState())
+      : overviewFilters;
+
+  const deferredSearchQuery = useDeferredValue(currentFilterState.searchQuery);
+  const deferredPropertyValue = useDeferredValue(
+    currentFilterState.propertyValue,
+  );
   const hasActiveProjectFilters = Boolean(
     deferredSearchQuery.trim() ||
-      selectedStorey ||
-      selectedType ||
-      propertyKey.trim() ||
-      deferredPropertyValue.trim(),
+    currentFilterState.selectedStorey ||
+    currentFilterState.selectedType ||
+    currentFilterState.propertyKey.trim() ||
+    deferredPropertyValue.trim(),
   );
 
   const fetchProjects = useCallback(
@@ -369,28 +435,51 @@ export default function XKTViewerApp() {
     [selectedProjectId],
   );
 
-  function clearProjectFilters() {
-    setSearchQuery("");
-    setSelectedStorey("");
-    setSelectedType("");
-    setPropertyKey("");
-    setPropertyValue("");
+  function resetProjectFilters() {
+    setOverviewFilters(createEmptyFilterState());
+    setFileFiltersById({});
+    setObjectResults(null);
+    setFacets(EMPTY_FACETS);
   }
 
   function resetProjectContext() {
+    setActiveProject(null);
     setActiveProjectId(null);
-    setFacets(EMPTY_FACETS);
-    setObjectResults(null);
-    clearProjectFilters();
+    setViewMode("overview");
+    setActiveProjectFileId(null);
+    setFileVisibility({});
+    setFacetsLoading(false);
+    setFiltersLoading(false);
+    resetProjectFilters();
+  }
+
+  function updateCurrentFilters(
+    updater: (previous: ProjectFilterState) => ProjectFilterState,
+  ) {
+    if (viewMode === "per-file" && activeProjectFileId) {
+      setFileFiltersById((previous) => ({
+        ...previous,
+        [activeProjectFileId]: updater(
+          previous[activeProjectFileId] ?? createEmptyFilterState(),
+        ),
+      }));
+      return;
+    }
+
+    setOverviewFilters((previous) => updater(previous));
+  }
+
+  function clearCurrentProjectFilters() {
+    updateCurrentFilters(() => createEmptyFilterState());
   }
 
   async function fetchProjectDetail(projectId: string) {
     const response = await fetch(`/api/projects/${projectId}`, {
       cache: "no-store",
     });
-    const payload = await parseJsonResponse<{ project: ProjectDetail } & ApiError>(
-      response,
-    );
+    const payload = await parseJsonResponse<
+      { project: ProjectDetail } & ApiError
+    >(response);
 
     if (!response.ok || !payload?.project) {
       throw new Error(payload?.error ?? "Impossible de charger ce projet.");
@@ -399,8 +488,15 @@ export default function XKTViewerApp() {
     return payload.project;
   }
 
-  async function fetchProjectFacets(projectId: string) {
-    const response = await fetch(`/api/projects/${projectId}/facets`, {
+  async function fetchProjectFacets(projectId: string, projectFileId?: string) {
+    const params = new URLSearchParams();
+
+    if (projectFileId) {
+      params.set("fileId", projectFileId);
+    }
+
+    const suffix = params.toString() ? `?${params.toString()}` : "";
+    const response = await fetch(`/api/projects/${projectId}/facets${suffix}`, {
       cache: "no-store",
     });
     const payload = await parseJsonResponse<ProjectFacetsResponse & ApiError>(
@@ -413,44 +509,172 @@ export default function XKTViewerApp() {
       );
     }
 
-    setFacets({
+    return {
       totalObjects: payload.totalObjects,
       storeys: payload.storeys,
       types: payload.types,
+    } satisfies ProjectFacetsResponse;
+  }
+
+  function getSceneEntries() {
+    return Array.from(sceneEntriesRef.current.values());
+  }
+
+  function destroySceneModels() {
+    const viewer = viewerRef.current;
+
+    for (const entry of sceneEntriesRef.current.values()) {
+      entry.model.destroy();
+      viewer?.metaScene.metaModels[entry.modelId]?.destroy();
+    }
+
+    sceneEntriesRef.current.clear();
+  }
+
+  const getBaseVisibleObjectIds = useCallback(() => {
+    const entries = getSceneEntries();
+
+    if (entries.length === 0) {
+      return [] as string[];
+    }
+
+    if (activeProject && activeProject.files.length > 0) {
+      if (viewMode === "per-file") {
+        if (!activeProjectFileId) {
+          return [] as string[];
+        }
+
+        return (
+          sceneEntriesRef.current.get(activeProjectFileId)?.objectIds ?? []
+        );
+      }
+
+      return entries
+        .filter(
+          (entry) =>
+            !entry.projectFileId ||
+            fileVisibility[entry.projectFileId] !== false,
+        )
+        .flatMap((entry) => entry.objectIds);
+    }
+
+    return entries.flatMap((entry) => entry.objectIds);
+  }, [activeProject, activeProjectFileId, fileVisibility, viewMode]);
+
+  const applySceneVisibility = useCallback(
+    (matchedObjectIds?: string[] | null) => {
+      const viewer = viewerRef.current;
+
+      if (!viewer) {
+        return;
+      }
+
+      const baseVisibleIds = getBaseVisibleObjectIds();
+      const matchedIdSet = new Set((matchedObjectIds ?? []).map(String));
+      const visibleIds =
+        matchedObjectIds && matchedObjectIds.length > 0
+          ? baseVisibleIds.filter((objectId) =>
+              matchedIdSet.has(String(objectId)),
+            )
+          : baseVisibleIds;
+
+      viewer.scene.setObjectsVisible(viewer.scene.objectIds, false);
+
+      if (visibleIds.length > 0) {
+        viewer.scene.setObjectsVisible(visibleIds, true);
+      }
+    },
+    [getBaseVisibleObjectIds],
+  );
+
+  async function loadSceneEntry(
+    params: LoadXKTModel,
+    options: {
+      key: string;
+      modelId: string;
+      label: string;
+      projectFileId: string | null;
+      fileName: string | null;
+    },
+  ) {
+    const viewer = viewerRef.current;
+    const loader = loaderRef.current;
+
+    if (!viewer || !loader) {
+      throw new Error("Le viewer n'est pas encore prêt.");
+    }
+
+    const previousObjectIds = new Set(viewer.scene.objectIds.map(String));
+    const previousMetaObjectIds = new Set(
+      Object.keys(viewer.metaScene.metaObjects ?? {}),
+    );
+
+    return await new Promise<SceneEntry>((resolve, reject) => {
+      try {
+        const model = loader.load({
+          edges: true,
+          reuseGeometries: true,
+          ...params,
+          id: options.modelId,
+        });
+
+        model.on("loaded", () => {
+          const objectIds = viewer.scene.objectIds
+            .map(String)
+            .filter((objectId) => !previousObjectIds.has(objectId));
+          const metaObjectIds = Object.keys(
+            viewer.metaScene.metaObjects ?? {},
+          ).filter((metaObjectId) => !previousMetaObjectIds.has(metaObjectId));
+
+          resolve({
+            key: options.key,
+            modelId: options.modelId,
+            label: options.label,
+            model,
+            objectIds,
+            metaObjectIds,
+            projectFileId: options.projectFileId,
+            fileName: options.fileName,
+          });
+        });
+
+        model.on("error", (message: unknown) => {
+          const errorMessage =
+            typeof message === "string"
+              ? message
+              : "Impossible de charger ce modèle XKT.";
+          reject(new Error(errorMessage));
+        });
+      } catch (caughtError) {
+        const errorMessage =
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Erreur inconnue pendant le chargement.";
+        reject(new Error(errorMessage));
+      }
     });
   }
 
-  function resetLocalXKTStore() {
-    localXKTStoreRef.current.clear();
-  }
-
-  function destroyCurrentModel() {
-    const viewer = viewerRef.current;
-    const currentModel = currentModelRef.current;
-
-    if (!viewer || !currentModel) {
-      currentModelRef.current = null;
-      return;
-    }
-
-    const modelId = String(currentModel.id);
-    currentModel.destroy();
-    viewer.metaScene.metaModels[modelId]?.destroy();
-    currentModelRef.current = null;
-  }
-
-  async function syncCurrentProjectIndex(project: ProjectDetail, force = false) {
-    if (!force && project.latestImportStatus === "READY" && project.objectCount > 0) {
-      return;
-    }
-
+  async function syncCurrentProjectIndex(project: ProjectDetail) {
     const viewer = viewerRef.current;
 
     if (!viewer) {
       throw new Error("Le viewer n'est pas prêt pour indexer ce projet.");
     }
 
-    const objects = extractIndexedObjects(viewer.metaScene.metaObjects ?? {});
+    const sceneEntries = getSceneEntries().filter(
+      (entry): entry is SceneEntry & { projectFileId: string } =>
+        Boolean(entry.projectFileId),
+    );
+
+    const objects = sceneEntries.flatMap((entry) =>
+      extractIndexedObjects(
+        viewer.metaScene.metaObjects ?? {},
+        entry.metaObjectIds,
+        entry.projectFileId,
+      ),
+    );
+
     const response = await fetch(`/api/projects/${project.id}/index`, {
       method: "POST",
       headers: {
@@ -477,12 +701,146 @@ export default function XKTViewerApp() {
     );
   }
 
+  async function finalizeLoadedScene(descriptor: SourceDescriptor) {
+    const viewer = viewerRef.current;
+
+    if (!viewer) {
+      return;
+    }
+
+    await new Promise<void>((resolve) => {
+      viewer.cameraFlight.flyTo(viewer.scene, () => resolve());
+    });
+
+    setSourceDescriptor(descriptor);
+    setStatus(`${descriptor.label} chargé.`);
+  }
+
+  async function loadStandaloneSource(
+    params: LoadXKTModel,
+    descriptor: SourceDescriptor,
+  ) {
+    destroySceneModels();
+    resetProjectContext();
+    setSourceDescriptor(null);
+    setError(null);
+    setIsLoading(true);
+    setStatus(`Chargement de ${descriptor.label}...`);
+
+    try {
+      const entry = await loadSceneEntry(params, {
+        key: "standalone",
+        modelId: `standalone-${Date.now()}`,
+        label: descriptor.label,
+        projectFileId: null,
+        fileName: null,
+      });
+
+      sceneEntriesRef.current = new Map([[entry.key, entry]]);
+      await finalizeLoadedScene(descriptor);
+    } catch (caughtError) {
+      destroySceneModels();
+      const errorMessage =
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Impossible de charger ce modèle XKT.";
+      setError(errorMessage);
+      setStatus("Le chargement a échoué.");
+      throw caughtError;
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function loadPersistedProject(
+    initialProject: ProjectDetail,
+    options?: { forceReindex?: boolean },
+  ) {
+    destroySceneModels();
+    resetProjectContext();
+    setSourceDescriptor(null);
+    setError(null);
+    setIsLoading(true);
+    setStatus(`Chargement de ${initialProject.name}...`);
+
+    try {
+      const sceneEntries: SceneEntry[] = [];
+
+      for (const [index, file] of initialProject.files.entries()) {
+        setStatus(
+          `Chargement du fichier ${index + 1}/${initialProject.files.length}: ${file.fileName}`,
+        );
+
+        const entry = await loadSceneEntry(
+          {
+            src: file.url,
+          },
+          {
+            key: file.id,
+            modelId: `project-${initialProject.id}-${file.id}`,
+            label: file.fileName,
+            projectFileId: file.id,
+            fileName: file.fileName,
+          },
+        );
+
+        sceneEntries.push(entry);
+      }
+
+      sceneEntriesRef.current = new Map(
+        sceneEntries.map((entry) => [entry.key, entry]),
+      );
+
+      let resolvedProject = initialProject;
+      const needsFileAwareIndex =
+        initialProject.objectCount > 0 &&
+        initialProject.files.some((file) => file.objectCount === 0);
+
+      if (
+        options?.forceReindex ||
+        needsFileAwareIndex ||
+        initialProject.latestImportStatus !== "READY" ||
+        initialProject.objectCount === 0
+      ) {
+        setStatus(`Indexation de ${initialProject.name}...`);
+        await syncCurrentProjectIndex(initialProject);
+        resolvedProject = await fetchProjectDetail(initialProject.id);
+      }
+
+      setActiveProjectId(resolvedProject.id);
+      setActiveProject(resolvedProject);
+      setActiveProjectFileId(resolvedProject.files[0]?.id ?? null);
+      setFileVisibility(
+        Object.fromEntries(
+          resolvedProject.files.map((file) => [file.id, true] as const),
+        ),
+      );
+      await finalizeLoadedScene({
+        label: resolvedProject.name,
+        detail: describeProject(resolvedProject),
+      });
+      await fetchProjects(resolvedProject.id);
+    } catch (caughtError) {
+      destroySceneModels();
+      const errorMessage =
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Impossible d'ouvrir ce projet.";
+      setProjectsError(errorMessage);
+      setError(errorMessage);
+      setStatus("Le chargement a échoué.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
   async function persistProjectFromLocalFiles(files: File[]) {
     const sortedFiles = sortFilesByName(files);
     const inferredProjectName = inferProjectName(sortedFiles, projectName);
 
     setIsPersistingProject(true);
     setProjectsError(null);
+    setError(null);
 
     try {
       const formData = new FormData();
@@ -495,151 +853,32 @@ export default function XKTViewerApp() {
         method: "POST",
         body: formData,
       });
-      const payload = await parseJsonResponse<{ project: ProjectDetail } & ApiError>(
-        response,
-      );
+      const payload = await parseJsonResponse<
+        { project: ProjectDetail } & ApiError
+      >(response);
 
       if (!response.ok || !payload?.project) {
-        throw new Error(payload?.error ?? "Impossible d'enregistrer ce projet.");
+        throw new Error(
+          payload?.error ?? "Impossible d'enregistrer ce projet.",
+        );
       }
-
-      const project = payload.project;
 
       startTransition(() => {
         setProjectName("");
-        setSelectedProjectId(project.id);
+        setSelectedProjectId(payload.project.id);
       });
 
-      setActiveProjectId(project.id);
-      setSourceDescriptor({
-        label: project.name,
-        detail: describeProject(project),
-      });
-
-      await syncCurrentProjectIndex(project, true);
-      await Promise.all([
-        fetchProjectFacets(project.id),
-        fetchProjects(project.id),
-      ]);
+      await loadPersistedProject(payload.project, { forceReindex: true });
+    } catch (caughtError) {
+      const errorMessage =
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Impossible d'enregistrer ce projet.";
+      setProjectsError(errorMessage);
+      setError(errorMessage);
     } finally {
       setIsPersistingProject(false);
     }
-  }
-
-  async function fetchJSONResource(resource: string | number) {
-    const response = await fetch(String(resource));
-
-    if (!response.ok) {
-      throw new Error(`Impossible de charger ${resource}.`);
-    }
-
-    return response.json();
-  }
-
-  async function fetchArrayBufferResource(resource: string | number) {
-    const key = String(resource);
-    const localBuffer = localXKTStoreRef.current.get(key);
-
-    if (localBuffer) {
-      return localBuffer.slice(0);
-    }
-
-    const response = await fetch(key);
-
-    if (!response.ok) {
-      throw new Error(`Impossible de charger ${resource}.`);
-    }
-
-    return response.arrayBuffer();
-  }
-
-  async function buildLocalManifestProject(files: File[]) {
-    const sortedFiles = sortFilesByName(files);
-    const entries: LocalXKTEntry[] = await Promise.all(
-      sortedFiles.map(async (file, index) => ({
-        key: `local-part-${index}-${file.name}`,
-        file,
-        buffer: await file.arrayBuffer(),
-      })),
-    );
-
-    resetLocalXKTStore();
-
-    for (const entry of entries) {
-      localXKTStoreRef.current.set(entry.key, entry.buffer);
-    }
-
-    const totalSize = entries.reduce((sum, entry) => sum + entry.file.size, 0);
-
-    return {
-      manifest: {
-        xktFiles: entries.map((entry) => entry.key),
-      } satisfies LocalManifest,
-      descriptor: {
-        label: `Projet local (${entries.length} fichiers)`,
-        detail: `${entries.length} fichiers · ${formatBytes(totalSize)} · ${summarizeFileNames(
-          entries.map((entry) => entry.file),
-        )}`,
-      } satisfies SourceDescriptor,
-    };
-  }
-
-  async function loadModel(params: LoadXKTModel, descriptor: SourceDescriptor) {
-    const viewer = viewerRef.current;
-    const loader = loaderRef.current;
-
-    if (!viewer || !loader) {
-      throw new Error("Le viewer n'est pas encore prêt.");
-    }
-
-    destroyCurrentModel();
-    setSourceDescriptor(null);
-    setError(null);
-    setIsLoading(true);
-    setStatus(`Chargement de ${descriptor.label}...`);
-
-    await new Promise<void>((resolve, reject) => {
-      try {
-        const model = loader.load({
-          edges: true,
-          reuseGeometries: true,
-          ...params,
-          id: params.id ?? `model-${Date.now()}`,
-        });
-
-        currentModelRef.current = model;
-
-        model.on("loaded", () => {
-          viewer.cameraFlight.flyTo(model, () => {
-            setSourceDescriptor(descriptor);
-            setIsLoading(false);
-            setStatus(`${descriptor.label} chargé.`);
-            resolve();
-          });
-        });
-
-        model.on("error", (message: unknown) => {
-          currentModelRef.current = null;
-          setIsLoading(false);
-          const errorMessage =
-            typeof message === "string"
-              ? message
-              : "Impossible de charger ce modèle XKT.";
-          setError(errorMessage);
-          setStatus("Le chargement a échoué.");
-          reject(new Error(errorMessage));
-        });
-      } catch (caughtError) {
-        const errorMessage =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Erreur inconnue pendant le chargement.";
-        setIsLoading(false);
-        setError(errorMessage);
-        setStatus("Le chargement a échoué.");
-        reject(new Error(errorMessage));
-      }
-    });
   }
 
   async function handleLocalFiles(files: File[]) {
@@ -652,41 +891,11 @@ export default function XKTViewerApp() {
       return;
     }
 
-    resetProjectContext();
-
-    try {
-      if (xktFiles.length === 1) {
-        resetLocalXKTStore();
-
-        await loadModel(
-          {
-            xkt: await xktFiles[0].arrayBuffer(),
-          },
-          {
-            label: xktFiles[0].name,
-            detail: `Fichier local · ${formatBytes(xktFiles[0].size)}`,
-          },
-        );
-      } else {
-        const { manifest, descriptor } = await buildLocalManifestProject(xktFiles);
-        await loadModel(
-          {
-            manifest,
-          },
-          descriptor,
-        );
-      }
-
-      await persistProjectFromLocalFiles(xktFiles);
-    } catch {
-      return;
-    }
+    await persistProjectFromLocalFiles(xktFiles);
   }
 
   async function handleRemoteSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    resetLocalXKTStore();
-    resetProjectContext();
 
     const trimmedUrl = remoteUrl.trim();
 
@@ -698,7 +907,7 @@ export default function XKTViewerApp() {
     const isManifest = trimmedUrl.toLowerCase().endsWith(".json");
 
     try {
-      await loadModel(
+      await loadStandaloneSource(
         isManifest
           ? { manifestSrc: trimmedUrl }
           : {
@@ -721,11 +930,21 @@ export default function XKTViewerApp() {
       return;
     }
 
-    viewer.cameraFlight.flyTo(currentModelRef.current ?? viewer.scene);
+    if (activeProjectId && viewMode === "overview") {
+      viewer.cameraFlight.flyTo(viewer.scene);
+      return;
+    }
+
+    const focusTarget =
+      viewMode === "per-file" && activeProjectFileId
+        ? sceneEntriesRef.current.get(activeProjectFileId)?.model
+        : getSceneEntries()[0]?.model;
+
+    viewer.cameraFlight.flyTo(focusTarget ?? viewer.scene);
   }
 
   function clearScene() {
-    destroyCurrentModel();
+    destroySceneModels();
     resetProjectContext();
     setSourceDescriptor(null);
     setError(null);
@@ -733,44 +952,51 @@ export default function XKTViewerApp() {
   }
 
   async function openStoredProject(projectId: string) {
-    resetLocalXKTStore();
-    resetProjectContext();
     setProjectsError(null);
     setError(null);
 
     try {
       const project = await fetchProjectDetail(projectId);
-      const modelParams: LoadXKTModel =
-        project.files.length === 1
-          ? {
-              src: project.files[0].url,
-            }
-          : {
-              manifest: {
-                xktFiles: project.files.map((file) => file.url),
-              },
-            };
-
-      await loadModel(modelParams, {
-        label: project.name,
-        detail: describeProject(project),
-      });
-
-      setActiveProjectId(project.id);
-      await syncCurrentProjectIndex(project);
-      await Promise.all([
-        fetchProjectFacets(project.id),
-        fetchProjects(project.id),
-      ]);
+      await loadPersistedProject(project);
     } catch (caughtError) {
-      const message =
+      const errorMessage =
         caughtError instanceof Error
           ? caughtError.message
           : "Impossible d'ouvrir ce projet.";
-      setProjectsError(message);
-      setError(message);
+      setProjectsError(errorMessage);
+      setError(errorMessage);
     }
   }
+
+  const filterResultsToVisibleScope = useCallback(
+    (payload: ProjectObjectsResponse) => {
+      const visibleObjectIds = new Set(getBaseVisibleObjectIds());
+      const filteredItems = payload.items.filter((item) => {
+        if (viewMode === "per-file" && activeProjectFileId) {
+          return item.projectFileId === activeProjectFileId;
+        }
+
+        if (item.projectFileId) {
+          return fileVisibility[item.projectFileId] !== false;
+        }
+
+        return true;
+      });
+      const filteredMatchedObjectIds = payload.matchedObjectIds.filter(
+        (objectId) => visibleObjectIds.has(objectId),
+      );
+
+      return {
+        total:
+          filteredMatchedObjectIds.length === payload.matchedObjectIds.length
+            ? payload.total
+            : filteredMatchedObjectIds.length,
+        matchedObjectIds: filteredMatchedObjectIds,
+        items: filteredItems,
+      } satisfies ProjectObjectsResponse;
+    },
+    [activeProjectFileId, fileVisibility, getBaseVisibleObjectIds, viewMode],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -820,7 +1046,9 @@ export default function XKTViewerApp() {
       viewerRef.current = viewer;
       loaderRef.current = loader;
       setViewerReady(true);
-      setStatus("Viewer prêt. Déposez un fichier .xkt ou chargez une URL.");
+      setStatus(
+        "Viewer prêt. Importez des fichiers .xkt ou ouvrez un projet indexé.",
+      );
     }
 
     initViewer().catch((caughtError) => {
@@ -834,8 +1062,7 @@ export default function XKTViewerApp() {
 
     return () => {
       cancelled = true;
-      destroyCurrentModel();
-      resetLocalXKTStore();
+      destroySceneModels();
       loaderRef.current?.destroy();
       loaderRef.current = null;
       viewerRef.current?.destroy();
@@ -848,14 +1075,71 @@ export default function XKTViewerApp() {
   }, [fetchProjects]);
 
   useEffect(() => {
-    const viewer = viewerRef.current;
+    if (
+      viewMode === "per-file" &&
+      activeProject &&
+      activeProject.files.length > 0 &&
+      !activeProjectFileId
+    ) {
+      setActiveProjectFileId(activeProject.files[0].id);
+    }
+  }, [activeProject, activeProjectFileId, viewMode]);
 
-    if (!viewer || !activeProjectId || isLoading) {
+  useEffect(() => {
+    if (!activeProjectId) {
+      setFacets(EMPTY_FACETS);
+      setObjectResults(null);
+      return;
+    }
+
+    if (viewMode === "per-file" && !activeProjectFileId) {
+      setFacets(EMPTY_FACETS);
+      setObjectResults(null);
+      return;
+    }
+
+    let cancelled = false;
+    setFacetsLoading(true);
+
+    void fetchProjectFacets(
+      activeProjectId,
+      viewMode === "per-file" ? (activeProjectFileId ?? undefined) : undefined,
+    )
+      .then((payload) => {
+        if (!cancelled) {
+          setFacets(payload);
+        }
+      })
+      .catch((caughtError) => {
+        if (!cancelled) {
+          setError(
+            caughtError instanceof Error
+              ? caughtError.message
+              : "Impossible de charger les facettes.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setFacetsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProjectFileId, activeProjectId, viewMode]);
+
+  useEffect(() => {
+    if (!viewerRef.current || !activeProjectId || isLoading) {
+      return;
+    }
+
+    if (viewMode === "per-file" && !activeProjectFileId) {
       return;
     }
 
     if (!hasActiveProjectFilters) {
-      viewer.scene.setObjectsVisible(viewer.scene.objectIds, true);
       setObjectResults(null);
       setFiltersLoading(false);
       return;
@@ -872,30 +1156,36 @@ export default function XKTViewerApp() {
         if (deferredSearchQuery.trim()) {
           params.set("q", deferredSearchQuery.trim());
         }
-        if (selectedStorey) {
-          params.set("storey", selectedStorey);
+        if (currentFilterState.selectedStorey) {
+          params.set("storey", currentFilterState.selectedStorey);
         }
-        if (selectedType) {
-          params.set("type", selectedType);
+        if (currentFilterState.selectedType) {
+          params.set("type", currentFilterState.selectedType);
         }
-        if (propertyKey.trim()) {
-          params.set("propertyKey", propertyKey.trim());
+        if (currentFilterState.propertyKey.trim()) {
+          params.set("propertyKey", currentFilterState.propertyKey.trim());
         }
         if (deferredPropertyValue.trim()) {
           params.set("propertyValue", deferredPropertyValue.trim());
         }
+        if (viewMode === "per-file" && activeProjectFileId) {
+          params.set("fileId", activeProjectFileId);
+        }
+
+        params.set("take", "1000");
 
         const response = await fetch(
           `/api/projects/${activeProjectId}/objects?${params.toString()}`,
           { cache: "no-store" },
         );
-        const payload = await parseJsonResponse<ProjectObjectsResponse & ApiError>(
-          response,
-        );
+        const payload = await parseJsonResponse<
+          ProjectObjectsResponse & ApiError
+        >(response);
 
         if (!response.ok || !payload) {
           throw new Error(
-            payload?.error ?? "Impossible d'appliquer les filtres sur le projet.",
+            payload?.error ??
+              "Impossible d'appliquer les filtres sur le projet.",
           );
         }
 
@@ -903,32 +1193,15 @@ export default function XKTViewerApp() {
           return;
         }
 
-        const activeViewer = viewerRef.current;
-
-        if (!activeViewer || cancelled) {
-          return;
-        }
-
-        activeViewer.scene.setObjectsVisible(activeViewer.scene.objectIds, false);
-        if (payload.matchedObjectIds.length > 0) {
-          activeViewer.scene.setObjectsVisible(payload.matchedObjectIds, true);
-        }
-
-        setObjectResults({
-          total: payload.total,
-          matchedObjectIds: payload.matchedObjectIds,
-          items: payload.items,
-        });
+        setObjectResults(filterResultsToVisibleScope(payload));
       } catch (caughtError) {
-        if (cancelled) {
-          return;
+        if (!cancelled) {
+          setError(
+            caughtError instanceof Error
+              ? caughtError.message
+              : "Impossible d'appliquer les filtres sur le projet.",
+          );
         }
-
-        setError(
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Impossible d'appliquer les filtres sur le projet.",
-        );
       } finally {
         if (!cancelled) {
           setFiltersLoading(false);
@@ -942,21 +1215,55 @@ export default function XKTViewerApp() {
       cancelled = true;
     };
   }, [
+    activeProjectFileId,
     activeProjectId,
+    currentFilterState.propertyKey,
+    currentFilterState.selectedStorey,
+    currentFilterState.selectedType,
     deferredPropertyValue,
     deferredSearchQuery,
+    fileVisibility,
+    filterResultsToVisibleScope,
     hasActiveProjectFilters,
     isLoading,
-    propertyKey,
-    selectedStorey,
-    selectedType,
+    viewMode,
   ]);
+
+  useEffect(() => {
+    if (!viewerRef.current || isLoading) {
+      return;
+    }
+
+    if (hasActiveProjectFilters) {
+      applySceneVisibility(objectResults?.matchedObjectIds ?? []);
+      return;
+    }
+
+    applySceneVisibility(null);
+  }, [
+    activeProject,
+    activeProjectFileId,
+    fileVisibility,
+    hasActiveProjectFilters,
+    isLoading,
+    objectResults,
+    applySceneVisibility,
+    viewMode,
+  ]);
+
+  const hasProjectFiles = Boolean(
+    activeProject && activeProject.files.length > 0,
+  );
+  const visibleFileCount = countVisibleFiles(fileVisibility);
+  const shouldShowModeControls = Boolean(
+    activeProject && activeProject.files.length > 1,
+  );
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-448 px-4 py-8 sm:px-8 lg:px-10 xl:px-12">
       <div className="relative w-full overflow-hidden rounded-4xl border border-black/10 bg-surface p-5 shadow-[0_30px_120px_rgba(15,23,42,0.16)] backdrop-blur-xl sm:p-8 lg:p-10">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.65),transparent_30%),radial-gradient(circle_at_bottom_right,rgba(0,109,119,0.12),transparent_28%)]" />
-        <div className="relative grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start 2xl:grid-cols-[300px_minmax(0,1fr)]">
+        <div className="relative grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)] xl:items-start 2xl:grid-cols-[320px_minmax(0,1fr)]">
           <section className="space-y-6">
             <div className="space-y-4">
               <div className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/80 px-3 py-1 text-[0.72rem] font-medium uppercase tracking-[0.24em] text-muted">
@@ -965,12 +1272,12 @@ export default function XKTViewerApp() {
               </div>
               <div className="space-y-3">
                 <h1 className="max-w-sm text-4xl leading-none font-semibold tracking-[-0.04em] text-slate-950 sm:text-5xl">
-                  Visualisez vos fichiers XKT dans Next.js.
+                  Explorez vos maquettes XKT, fichier par fichier.
                 </h1>
                 <p className="max-w-md text-sm leading-7 text-muted sm:text-base">
-                  Interface client-only basée sur xeokit-sdk pour ouvrir des
-                  modèles locaux, charger une URL distante et recentrer la scène
-                  en un clic.
+                  Vue d&apos;ensemble pour tout le projet, ou vue séparée pour
+                  se concentrer sur un seul fichier XKT avec ses propres
+                  filtres.
                 </p>
               </div>
             </div>
@@ -982,9 +1289,8 @@ export default function XKTViewerApp() {
                     Charger et indexer
                   </h2>
                   <p className="mt-1 text-sm text-muted">
-                    Fichier local `.xkt`, lot local de plusieurs `.xkt`, URL
-                    directe ou manifest distant. Les imports locaux créent un
-                    projet backend réutilisable.
+                    Un import local crée un projet persistant, puis charge
+                    chaque XKT comme une unité séparée dans la scène.
                   </p>
                 </div>
                 <div className="rounded-full border border-black/10 bg-white px-3 py-1 font-mono text-xs text-muted">
@@ -1042,10 +1348,8 @@ export default function XKTViewerApp() {
                   className="inline-flex min-h-11 items-center justify-center rounded-full border border-black/10 bg-white px-5 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25 hover:bg-black/2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
                   disabled={!viewerReady || isLoading || isPersistingProject}
                   onClick={() => {
-                    resetLocalXKTStore();
-                    resetProjectContext();
                     setRemoteUrl(DEMO_MANIFEST_URL);
-                    void loadModel(
+                    void loadStandaloneSource(
                       { manifestSrc: DEMO_MANIFEST_URL },
                       {
                         label: "Karhumaki Bridge",
@@ -1094,9 +1398,8 @@ export default function XKTViewerApp() {
                 </div>
                 <p className="text-xs leading-6 text-muted">
                   Les chargements distants dépendent du CORS du serveur cible.
-                  Les imports locaux créent un projet indexé; pour un lot
-                  découpé, sélectionne tous les fichiers `.xkt` en une seule
-                  fois.
+                  Le mode fichier par fichier est complet pour les projets
+                  locaux persistés.
                 </p>
               </form>
             </div>
@@ -1108,7 +1411,8 @@ export default function XKTViewerApp() {
                     Projets indexés
                   </h2>
                   <p className="mt-1 text-sm text-muted">
-                    Rouvre une maquette persistée et réapplique ses filtres.
+                    Rouvrez une maquette persistée et retrouvez sa structure
+                    XKT.
                   </p>
                 </div>
                 <div className="rounded-full border border-black/10 bg-slate-50 px-3 py-1 font-mono text-xs text-muted">
@@ -1118,7 +1422,9 @@ export default function XKTViewerApp() {
 
               <div className="mt-4 space-y-3">
                 {projectsLoading ? (
-                  <p className="text-sm text-muted">Chargement des projets...</p>
+                  <p className="text-sm text-muted">
+                    Chargement des projets...
+                  </p>
                 ) : projects.length === 0 ? (
                   <p className="text-sm leading-6 text-muted">
                     Aucun projet persistant pour l&apos;instant. Importez un lot
@@ -1183,11 +1489,238 @@ export default function XKTViewerApp() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold text-slate-950">
-                    Filtrer la maquette
+                    Explorer les XKT
                   </h2>
                   <p className="mt-1 text-sm text-muted">
-                    Filtres backend sur le projet actif: objet, niveau, type et
-                    propriété métier.
+                    Choisissez votre mode de lecture puis pilotez les fichiers
+                    du projet actif.
+                  </p>
+                </div>
+                <div className="rounded-full border border-black/10 bg-white px-3 py-1 font-mono text-xs text-muted">
+                  {hasProjectFiles
+                    ? `${activeProject?.files.length ?? 0} fichiers`
+                    : "inactive"}
+                </div>
+              </div>
+
+              {hasProjectFiles ? (
+                <div className="mt-4 space-y-4">
+                  {shouldShowModeControls ? (
+                    <div className="grid grid-cols-2 gap-2 rounded-3xl border border-black/10 bg-slate-50/70 p-1.5">
+                      <button
+                        type="button"
+                        className={`rounded-[1.1rem] px-4 py-2.5 text-sm font-medium transition ${
+                          viewMode === "overview"
+                            ? "bg-slate-950 text-white"
+                            : "text-slate-700 hover:bg-white"
+                        }`}
+                        onClick={() => {
+                          setViewMode("overview");
+                          setFileVisibility(
+                            Object.fromEntries(
+                              (activeProject?.files ?? []).map((file) => [
+                                file.id,
+                                true,
+                              ]),
+                            ),
+                          );
+                        }}
+                      >
+                        Vue d&apos;ensemble
+                      </button>
+                      <button
+                        type="button"
+                        className={`rounded-[1.1rem] px-4 py-2.5 text-sm font-medium transition ${
+                          viewMode === "per-file"
+                            ? "bg-slate-950 text-white"
+                            : "text-slate-700 hover:bg-white"
+                        }`}
+                        onClick={() => {
+                          setViewMode("per-file");
+                          const fallbackFileId =
+                            activeProjectFileId ??
+                            activeProject?.files[0]?.id ??
+                            null;
+
+                          if (!fallbackFileId || !activeProject) {
+                            return;
+                          }
+
+                          setActiveProjectFileId(fallbackFileId);
+                          setFileVisibility(
+                            Object.fromEntries(
+                              activeProject.files.map((file) => [
+                                file.id,
+                                file.id === fallbackFileId,
+                              ]),
+                            ),
+                          );
+                        }}
+                      >
+                        Vue séparée
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="rounded-3xl border border-emerald-200/80 bg-emerald-50/90 px-4 py-3 text-sm text-emerald-800">
+                      Ce projet ne contient qu&apos;un seul XKT. La vue séparée
+                      n&apos;est pas nécessaire.
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-black/10 bg-slate-50/80 px-4 py-3">
+                    <div>
+                      <p className="text-sm font-medium text-slate-950">
+                        {viewMode === "overview"
+                          ? "Tous les XKT restent dans la scène"
+                          : "Un seul XKT est visible à la fois"}
+                      </p>
+                      <p className="mt-1 text-xs leading-5 text-muted">
+                        {viewMode === "overview"
+                          ? `${visibleFileCount} fichier${visibleFileCount > 1 ? "s" : ""} visible${visibleFileCount > 1 ? "s" : ""}.`
+                          : activeProjectFileId
+                            ? `Fichier actif: ${activeProject?.files.find((file) => file.id === activeProjectFileId)?.fileName ?? "-"}`
+                            : "Sélectionnez un fichier actif."}
+                      </p>
+                    </div>
+                    {viewMode === "overview" ? (
+                      <button
+                        type="button"
+                        className="rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25"
+                        onClick={() => {
+                          if (!activeProject) {
+                            return;
+                          }
+
+                          setFileVisibility(
+                            Object.fromEntries(
+                              activeProject.files.map(
+                                (file) => [file.id, true] as const,
+                              ),
+                            ),
+                          );
+                        }}
+                      >
+                        Tout afficher
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="max-h-72 space-y-2 overflow-auto pr-1">
+                    {activeProject?.files.map((file) => {
+                      const isActive = activeProjectFileId === file.id;
+                      const isVisible = fileVisibility[file.id] !== false;
+
+                      return (
+                        <div
+                          key={file.id}
+                          className={`rounded-3xl border px-4 py-3 ${
+                            isActive
+                              ? "border-accent/45 bg-accent/6"
+                              : "border-black/10 bg-white"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-semibold text-slate-950">
+                                {file.fileName}
+                              </p>
+                              <p className="mt-1 text-xs leading-5 text-muted">
+                                {formatBytes(file.size)} · {file.objectCount}{" "}
+                                objet
+                                {file.objectCount > 1 ? "s" : ""}
+                              </p>
+                            </div>
+                            <span className="rounded-full border border-black/10 bg-slate-50 px-2.5 py-1 font-mono text-[0.66rem] uppercase tracking-[0.2em] text-muted">
+                              {isVisible ? "visible" : "masqué"}
+                            </span>
+                          </div>
+
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {viewMode === "overview" ? (
+                              <button
+                                type="button"
+                                className="rounded-full border border-black/10 bg-white px-3 py-1.5 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25"
+                                onClick={() =>
+                                  setFileVisibility((previous) => ({
+                                    ...previous,
+                                    [file.id]: !(previous[file.id] !== false),
+                                  }))
+                                }
+                              >
+                                {isVisible ? "Masquer" : "Afficher"}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="rounded-full border border-black/10 bg-white px-3 py-1.5 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25"
+                                onClick={() => {
+                                  if (!activeProject) {
+                                    return;
+                                  }
+
+                                  setActiveProjectFileId(file.id);
+                                  setFileVisibility(
+                                    Object.fromEntries(
+                                      activeProject.files.map((entry) => [
+                                        entry.id,
+                                        entry.id === file.id,
+                                      ]),
+                                    ),
+                                  );
+                                }}
+                              >
+                                {isActive
+                                  ? "Fichier actif"
+                                  : "Activer ce fichier"}
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              className="rounded-full border border-black/10 bg-white px-3 py-1.5 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25"
+                              onClick={() => {
+                                if (!activeProject) {
+                                  return;
+                                }
+
+                                setViewMode("per-file");
+                                setActiveProjectFileId(file.id);
+                                setFileVisibility(
+                                  Object.fromEntries(
+                                    activeProject.files.map((entry) => [
+                                      entry.id,
+                                      entry.id === file.id,
+                                    ]),
+                                  ),
+                                );
+                              }}
+                            >
+                              Isoler
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4 rounded-3xl border border-dashed border-black/12 bg-slate-50/70 px-4 py-4 text-sm leading-6 text-muted">
+                  Ouvrez un projet persistant pour afficher ses fichiers XKT
+                  séparément et piloter leur visibilité.
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-[1.75rem] border border-black/10 bg-white/82 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-slate-950">
+                    Filtrer le contexte courant
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">
+                    {viewMode === "per-file"
+                      ? "Filtres appliqués au fichier actif. Chaque fichier mémorise ses réglages."
+                      : "Filtres appliqués à la vue active du projet. Les fichiers masqués restent exclus visuellement."}
                   </p>
                 </div>
                 <div className="rounded-full border border-black/10 bg-white px-3 py-1 font-mono text-xs text-muted">
@@ -1198,18 +1731,32 @@ export default function XKTViewerApp() {
               <div className="mt-4 space-y-3">
                 <input
                   type="search"
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Nom ou identifiant objet"
+                  value={currentFilterState.searchQuery}
+                  onChange={(event) =>
+                    updateCurrentFilters((previous) => ({
+                      ...previous,
+                      searchQuery: event.target.value,
+                    }))
+                  }
+                  placeholder={
+                    viewMode === "per-file"
+                      ? "Nom ou identifiant dans ce fichier"
+                      : "Nom ou identifiant objet"
+                  }
                   disabled={!activeProjectId || isLoading}
                   className="min-h-11 w-full rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none placeholder:text-muted/70 focus:border-accent disabled:cursor-not-allowed disabled:bg-slate-50"
                 />
 
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                   <select
-                    value={selectedStorey}
-                    onChange={(event) => setSelectedStorey(event.target.value)}
-                    disabled={!activeProjectId || isLoading}
+                    value={currentFilterState.selectedStorey}
+                    onChange={(event) =>
+                      updateCurrentFilters((previous) => ({
+                        ...previous,
+                        selectedStorey: event.target.value,
+                      }))
+                    }
+                    disabled={!activeProjectId || isLoading || facetsLoading}
                     className="min-h-11 rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none focus:border-accent disabled:cursor-not-allowed disabled:bg-slate-50"
                   >
                     <option value="">Tous les niveaux</option>
@@ -1221,9 +1768,14 @@ export default function XKTViewerApp() {
                   </select>
 
                   <select
-                    value={selectedType}
-                    onChange={(event) => setSelectedType(event.target.value)}
-                    disabled={!activeProjectId || isLoading}
+                    value={currentFilterState.selectedType}
+                    onChange={(event) =>
+                      updateCurrentFilters((previous) => ({
+                        ...previous,
+                        selectedType: event.target.value,
+                      }))
+                    }
+                    disabled={!activeProjectId || isLoading || facetsLoading}
                     className="min-h-11 rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none focus:border-accent disabled:cursor-not-allowed disabled:bg-slate-50"
                   >
                     <option value="">Tous les types IFC</option>
@@ -1238,16 +1790,26 @@ export default function XKTViewerApp() {
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                   <input
                     type="text"
-                    value={propertyKey}
-                    onChange={(event) => setPropertyKey(event.target.value)}
+                    value={currentFilterState.propertyKey}
+                    onChange={(event) =>
+                      updateCurrentFilters((previous) => ({
+                        ...previous,
+                        propertyKey: event.target.value,
+                      }))
+                    }
                     placeholder="Propriété, ex. external.FireRating"
                     disabled={!activeProjectId || isLoading}
                     className="min-h-11 rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none placeholder:text-muted/70 focus:border-accent disabled:cursor-not-allowed disabled:bg-slate-50"
                   />
                   <input
                     type="text"
-                    value={propertyValue}
-                    onChange={(event) => setPropertyValue(event.target.value)}
+                    value={currentFilterState.propertyValue}
+                    onChange={(event) =>
+                      updateCurrentFilters((previous) => ({
+                        ...previous,
+                        propertyValue: event.target.value,
+                      }))
+                    }
                     placeholder="Valeur recherchée"
                     disabled={!activeProjectId || isLoading}
                     className="min-h-11 rounded-2xl border border-black/10 bg-white px-4 text-sm outline-none placeholder:text-muted/70 focus:border-accent disabled:cursor-not-allowed disabled:bg-slate-50"
@@ -1257,43 +1819,72 @@ export default function XKTViewerApp() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-xs leading-6 text-muted">
                     {activeProjectId
-                      ? `${facets.totalObjects} objets actuellement indexés pour ce projet.`
+                      ? `${facets.totalObjects} objets disponibles dans le contexte courant.`
                       : "Chargez un projet persistant pour activer les filtres backend."}
                   </p>
                   <button
                     type="button"
                     className="rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-medium text-slate-950 hover:-translate-y-0.5 hover:border-black/25 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
                     disabled={!activeProjectId || !hasActiveProjectFilters}
-                    onClick={clearProjectFilters}
+                    onClick={clearCurrentProjectFilters}
                   >
                     Réinitialiser les filtres
                   </button>
                 </div>
 
+                {facetsLoading ? (
+                  <p className="text-sm text-muted">
+                    Préparation des filtres pour le contexte courant...
+                  </p>
+                ) : null}
+
                 {filtersLoading ? (
-                  <p className="text-sm text-muted">Filtrage de la maquette en cours...</p>
+                  <p className="text-sm text-muted">
+                    Filtrage de la maquette en cours...
+                  </p>
                 ) : objectResults ? (
                   <div className="space-y-3 rounded-3xl border border-black/10 bg-slate-50/80 p-4">
-                    <p className="text-sm font-medium text-slate-950">
-                      {objectResults.total} objet
-                      {objectResults.total > 1 ? "s" : ""} correspondent aux
-                      filtres.
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-sm font-medium text-slate-950">
+                        {objectResults.total} objet
+                        {objectResults.total > 1 ? "s" : ""} correspondent aux
+                        filtres.
+                      </p>
+                      {objectResults.total > objectResults.items.length ? (
+                        <p className="text-xs text-muted">
+                          Aperçu limité aux {objectResults.items.length}{" "}
+                          premiers résultats.
+                        </p>
+                      ) : null}
+                    </div>
                     <div className="space-y-2">
-                      {objectResults.items.slice(0, 6).map((item) => (
-                        <div
-                          key={item.objectId}
-                          className="rounded-2xl border border-black/8 bg-white px-3 py-2"
-                        >
-                          <p className="text-sm font-medium text-slate-950">
-                            {item.name ?? item.objectId}
-                          </p>
-                          <p className="mt-1 text-xs leading-5 text-muted">
-                            {item.type ?? "Type inconnu"}
-                            {item.storeyName ? ` · ${item.storeyName}` : ""}
-                          </p>
-                        </div>
-                      ))}
+                      {objectResults.items
+                        .slice(0, 8)
+                        .map((item: ProjectObjectListItem) => (
+                          <div
+                            key={`${item.projectFileId ?? "global"}-${item.objectId}`}
+                            className="rounded-2xl border border-black/8 bg-white px-3 py-2"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <p className="text-sm font-medium text-slate-950">
+                                  {item.name ?? item.objectId}
+                                </p>
+                                <p className="mt-1 text-xs leading-5 text-muted">
+                                  {item.type ?? "Type inconnu"}
+                                  {item.storeyName
+                                    ? ` · ${item.storeyName}`
+                                    : ""}
+                                </p>
+                              </div>
+                              {viewMode === "overview" && item.fileName ? (
+                                <span className="rounded-full border border-black/10 bg-slate-50 px-2.5 py-1 text-[0.66rem] uppercase tracking-[0.2em] text-muted">
+                                  {item.fileName}
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                        ))}
                     </div>
                   </div>
                 ) : null}
@@ -1321,7 +1912,11 @@ export default function XKTViewerApp() {
                   {status}
                 </p>
                 <p className="mt-1 text-sm leading-6 text-muted">
-                  Actions utiles: glisser-déposer, recentrer, vider la scène.
+                  {activeProjectId
+                    ? viewMode === "overview"
+                      ? "Le projet est affiché dans sa vue d'ensemble, avec pilotage de visibilité par fichier."
+                      : "Le viewer isole le fichier actif et restaure ses filtres propres."
+                    : "Actions utiles: glisser-déposer, recentrer, vider la scène."}
                 </p>
               </article>
             </div>
@@ -1416,7 +2011,9 @@ export default function XKTViewerApp() {
                   {isLoading
                     ? "loading"
                     : sourceDescriptor
-                      ? "model loaded"
+                      ? viewMode === "per-file"
+                        ? "single file focus"
+                        : "overview"
                       : "standby"}
                 </div>
               </div>
@@ -1431,9 +2028,9 @@ export default function XKTViewerApp() {
                       Déposez un ou plusieurs fichiers `.xkt`
                     </h3>
                     <p className="mt-3 text-sm leading-7 text-white/70">
-                      L&apos;import crée un projet persistant côté backend, puis
-                      indexe les métadonnées détectées pour préparer le
-                      filtrage par objet, niveau et type IFC.
+                      Chaque import local crée un projet persistant, puis charge
+                      chaque XKT séparément pour permettre une vue
+                      d&apos;ensemble et une vue isolée par fichier.
                     </p>
                   </div>
                 </div>
@@ -1455,10 +2052,9 @@ export default function XKTViewerApp() {
                 </p>
               ) : (
                 <p className="text-sm leading-6 text-muted">
-                  Conseil: pour un projet local multi-XKT, le chargement est
-                  d&apos;abord assemblé côté client puis persistant côté backend.
-                  Les URLs distantes restent utiles pour tester le viewer mais
-                  ne créent pas encore de projet indexé.
+                  Conseil: pour un projet local multi-XKT, chargez tous les
+                  fichiers ensemble afin de conserver une vue d&apos;ensemble
+                  cohérente et une navigation séparée par fichier.
                 </p>
               )}
             </div>

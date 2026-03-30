@@ -24,6 +24,9 @@ function serializeProject(project: {
     mediaType: string;
     checksum: string;
     sortOrder: number;
+    _count: {
+      objects: number;
+    };
   }>;
   importJobs: Array<{
     status: "UPLOADED" | "INDEXING" | "READY" | "FAILED";
@@ -56,6 +59,7 @@ function serializeProject(project: {
       mediaType: file.mediaType,
       checksum: file.checksum,
       sortOrder: file.sortOrder,
+      objectCount: file._count.objects,
       url: getStoredFileUrl(project.id, file.id),
     })),
   };
@@ -119,6 +123,11 @@ export async function GET() {
           mediaType: true,
           checksum: true,
           sortOrder: true,
+          _count: {
+            select: {
+              objects: true,
+            },
+          },
         },
       },
       importJobs: {
@@ -155,7 +164,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const projectName = rawName || inferProjectName(files.map((file) => file.name));
+  const projectName =
+    rawName || inferProjectName(files.map((file) => file.name));
   const project = await prisma.project.create({
     data: {
       name: projectName,
@@ -215,6 +225,11 @@ export async function POST(request: Request) {
             mediaType: true,
             checksum: true,
             sortOrder: true,
+            _count: {
+              select: {
+                objects: true,
+              },
+            },
           },
         },
         importJobs: {
